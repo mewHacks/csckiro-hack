@@ -8,13 +8,6 @@ Your personal AI permission companion. Mochi shows what your AI assistant can do
 
 Team Mochi · Sunway × Kiro Cybersecurity Hackathon 2026
 
-| Submission | Link |
-|---|---|
-| Working prototype | **TODO: add live app link** |
-| Demo video | **TODO: add YouTube link** |
-| Pitch deck | **TODO: add slides link** |
-| Code | This repository. Setup steps are in [Run it](#run-it), credits in [Credits](#credits). |
-
 ### Where to find each judging criterion
 
 | Criterion | Section |
