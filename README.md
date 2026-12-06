@@ -30,7 +30,7 @@ echo "Lecturer key: $MOCHI_LECTURER_KEY"
 .venv/bin/uvicorn mochi.app:create_app --factory --host 127.0.0.1 --port 18765
 ```
 
-Open **[http://localhost:18765](https://unconsumable-collotypic-qiana.ngrok-free.dev/dashboard/)** and sign in with the lecturer key.
+Open **https://unconsumable-collotypic-qiana.ngrok-free.dev/dashboard/** and sign in with the lecturer key.
 
 Local lecturer key: 9vd1766uWkgAaMv1xHFg6G2-O8DzDmKdYKzPGy1RkrM
 
