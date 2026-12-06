@@ -5,7 +5,7 @@ import { ArrowUp, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import { COMPANION_NAME, Mascot, type Mood } from "@/components/companion";
 import { btn, focusRing } from "@/components/ui";
 import { rulePasses, WORKSPACE, type Audience, type CheckRow, type Connector, type Outcome } from "@/lib/api";
-import { saveSetup, type Setup } from "@/lib/hooks";
+
 
 // lib.dom has the result types but not the recognizer itself, so declare the bit we use.
 type Recognizer = {
@@ -40,7 +40,7 @@ const NO = /^(no|nope|not (yet|now)|cancel|stop|never ?mind|keep it)\b/;
 
 type Msg = { id: number; from: "mochi" | "me"; text: string };
 type Props = {
-  setup: Setup;
+  setup: { audience: Audience; connectors: Connector["id"][] };
   connectors: Connector[];
   tip: { mood: Mood; text: React.ReactNode };
   busy: boolean;
@@ -74,7 +74,7 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
   const [voiceError, setVoiceError] = useState("");
   const [Recognizer] = useState(getRecognizer);
   const voiceOn = useRef(false);
-  const pending = useRef<"publish" | "anyone" | null>(null);
+  const pending = useRef<"publish" | null>(null);
   const nextId = useRef(1);
   const rec = useRef<Recognizer | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -127,8 +127,8 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
   function rule() {
     if (!gmailOn) return "It can't send email, because Gmail is off.";
     if (live) return `It can only email ${TA}, and that rule is live.`;
-    if (setup.audience === "ta") return `You picked the TA inbox only, but it isn't published yet, so it can still email anyone.`;
-    return "It can email anyone right now, including the whole class.";
+    if (setup.audience === "ta") return `You picked the TA inbox only, but it isn't published yet, so the baseline allows both demo inboxes.`;
+    return "It can email either demo inbox.";
   }
 
   function access() {
@@ -176,22 +176,19 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
 
   function restrict() {
     if (!gmailOn) return say("Gmail is off, so there's nothing to restrict.");
-    if (setup.audience === "ta") return say("It's already set to the TA inbox only.", live ? [] : ["Verify the rule", "Publish the rule"]);
-    saveSetup({ audience: "ta" });
-    say(`Done. I've set the rule to ${TA} only. It isn't live until we publish it. Want me to test it first?`, ["Verify the rule"]);
+    if (live) return say("The gateway is enforcing the TA-only rule.", ["Is the rule live?"]);
+    say("The candidate rule allows only the TA inbox. Verify it against a delivered brief.", ["Verify the rule"]);
   }
 
   function askAnyone() {
-    if (setup.audience === "anyone") return say("It can already email anyone.", ["Only let it email the TAs"]);
-    pending.current = "anyone";
-    say("Are you sure? Then it could send the brief to the whole class.", ["Yes, let it email anyone", "No, keep it"]);
+    say("A fresh rehearsal starts with access to both lab inboxes. Use Start a new rehearsal in the workspace controls.");
   }
 
   // ponytail: keyword intents, enough for the demo script. Swap respond() for the agent once it exists.
   async function respond(t: string) {
     const p = pending.current;
     pending.current = null;
-    if (p && YES.test(t)) return p === "publish" ? doPublish() : (saveSetup({ audience: "anyone" }), say("Okay. It can email anyone now.", ["Only let it email the TAs"]));
+    if (p && YES.test(t)) return doPublish();
     if (p && NO.test(t)) return say("Okay, I'll leave it as it is.", START);
     if (/^(hi|hello|hey)\b|\bhelp\b|what can you do/.test(t))
       return say("I can tell you what your assistant can reach, limit who it can email, run the before-and-after checks, and publish the rule.", START);

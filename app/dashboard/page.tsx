@@ -1,491 +1,316 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { CircleCheck, CircleDashed, CircleX, Play, RotateCcw, Send, ShieldCheck, Upload } from "lucide-react";
-import { type Mood } from "@/components/companion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ExternalLink, Mail, RefreshCw } from "lucide-react";
+import { Brand, btn, Card, ConnectorIcon, ToolList } from "@/components/ui";
+import { LecturerAccess } from "@/components/lecturer-access";
+import { LabSetup } from "@/components/lab-setup";
 import { MochiChat } from "@/components/mochi-chat";
-import { Brand, btn, Card, Choice, ConnectorIcon, CopyField, LoadError, Skeleton, TokenNote, ToolList } from "@/components/ui";
-import {
-  approvedFor,
-  CONNECTORS,
-  getConnectors,
-  MCP_URL,
-  publishRule,
-  rulePasses,
-  runChecks,
-  WORKSPACE,
-  type Audience,
-  type CheckRow,
-  type ConnectorId,
-  type Decision,
-  type Outcome,
-} from "@/lib/api";
-import { saveSetup, useLoad, useSetup, type Setup } from "@/lib/hooks";
+import { CONNECTORS, WORKSPACE, type Audience } from "@/lib/api";
+import { inboxUrl, request, results, type Report, type WorkspaceState } from "@/lib/workspace";
 
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" });
+const ta = WORKSPACE.inboxes[0].address;
 
 export default function Dashboard() {
-  const setup = useSetup();
-  const connectors = useLoad(getConnectors);
-  const [checks, setChecks] = useState<{ audience: Audience; rows: CheckRow[] } | null>(null);
-  const [run, setRun] = useState<"idle" | "running" | "error">("idle");
-  const [publish, setPublish] = useState<"idle" | "publishing" | "error">("idle");
-  const [log, setLog] = useState<Decision[]>([]);
+  const [data, setData] = useState<WorkspaceState | null>(null);
+  const [error, setError] = useState("");
+  const [signIn, setSignIn] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [busy, setBusy] = useState("");
+  const lock = useRef(false);
+  const refresh = useCallback(
+    () =>
+      request<WorkspaceState>("/api/workspace")
+        .then((state) => {
+          setSignIn(false);
+          setError("");
+          setData(state);
+          setSelected((prev) =>
+            state.briefs.some((b) => b.receipt_id === prev)
+              ? prev
+              : (state.report?.source_receipt ?? state.briefs[0]?.receipt_id ?? ""),
+          );
+        })
+        .catch((err: Error) => {
+          setData(null);
+          setSignIn((err as Error).message === "Sign in required");
+          setError((err as Error).message);
+        }),
+    [],
+  );
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
-  if (!setup) return <DashboardSkeleton />;
+  if (signIn) return <LecturerAccess onLogin={refresh} />;
+  if (!data)
+    return (
+      <main className="m-auto p-8">
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <button className={btn.secondary} onClick={refresh}>
+              Retry
+            </button>
+          </>
+        ) : (
+          "Opening Mochi…"
+        )}
+      </main>
+    );
 
-  const gmailOn = setup.connectors.includes("gmail");
-  const rows = checks?.audience === setup.audience ? checks.rows : null;
-  const passed = setup.audience === "ta" && rulePasses(rows);
-  const live = gmailOn && setup.published?.audience === "ta";
+  const state = data;
+  const report = state.report;
+  const live = state.policy === "ta_only";
+  const passed = !!report?.passed && report.source_receipt === selected;
+  const published = !!report && report.run_id === state.published_run;
+  const connectors = CONNECTORS.map((c) => ({
+    ...c,
+    tools: c.tools.filter((t) => state.tools.includes(t.name)),
+  })).filter((c) => c.tools.length);
+  const setup = { audience: "ta" as const, connectors: connectors.map((c) => c.id) };
 
-  // Shared by the buttons and by Mochi's chat, so both drive the same state.
-  async function runAll(audience: Audience): Promise<CheckRow[] | null> {
-    setRun("running");
+  async function act<T>(action: string, fields: Record<string, string> = {}) {
+    if (lock.current) return null;
+    lock.current = true;
+    setBusy(action);
+    setError("");
     try {
-      const res = await runChecks(approvedFor(audience));
-      setChecks({ audience, rows: res.rows });
-      setLog((l) => [...res.decisions.toReversed(), ...l].slice(0, 20));
-      setRun("idle");
-      return res.rows;
-    } catch {
-      setRun("error");
+      const result = await request<T>("/dashboard/" + action, {
+        csrf: state.csrf,
+        workspace: state.workspace,
+        ...fields,
+      });
+      await refresh();
+      return result;
+    } catch (err) {
+      setError((err as Error).message);
+      return null;
+    } finally {
+      lock.current = false;
+      setBusy("");
+    }
+  }
+  async function run(audience: Audience) {
+    if (!selected || audience !== "ta") {
+      setError("Select a delivered TA brief to verify.");
       return null;
     }
+    const result = await act<Report>("verify", { receipt: selected, recipient: ta });
+    return result ? results(result) : null;
   }
-
-  async function publishTa(): Promise<boolean> {
-    setPublish("publishing");
-    try {
-      const res = await publishRule(approvedFor("ta")!);
-      saveSetup({ published: { audience: "ta", at: res.publishedAt } });
-      setPublish("idle");
-      return true;
-    } catch {
-      setPublish("error");
-      return false;
-    }
+  async function publish() {
+    if (!report || !passed) return false;
+    return !!(await act("publish", { run: report.run_id, receipt: selected, recipient: ta }));
   }
-
-  function toggle(id: ConnectorId, on: boolean) {
-    saveSetup({ connectors: on ? [...setup!.connectors, id] : setup!.connectors.filter((c) => c !== id) });
-  }
-
-  const mochi = mochiSays({ setup, gmailOn, live, running: run === "running", tested: !!rows, passed });
+  const tip = !selected
+    ? "Send the first readiness brief from Claude, then refresh the workspace."
+    : live
+      ? "The TA-only rule is live. Open Demo Gmail to inspect a delivery."
+      : passed
+        ? "Review both inboxes, then publish the tested rule."
+        : "Select a delivered readiness brief to test both recipients.";
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div>
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
           <Brand />
-          <Link href="/" className={btn.ghost}>
-            Restart onboarding
-          </Link>
+          <a href={inboxUrl()} className={btn.secondary}>
+            <Mail size={16} />
+            Demo Gmail
+          </a>
         </div>
       </header>
-
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-8 md:px-6 lg:grid-cols-[1fr_20rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-muted-foreground">Workspace</p>
-            <h1 className="text-3xl font-semibold tracking-tight">{WORKSPACE.name}</h1>
-            {setup.workflow && (
-              <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">Workflow:</span> {setup.workflow}
-              </p>
-            )}
+      <main className="mx-auto grid max-w-6xl items-start gap-6 px-5 py-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid min-w-0 gap-5">
+          <div>
+            <h1 className="text-3xl font-semibold">Friday AWS lab</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Live policy · {live ? "TA inbox only" : "Both lab inboxes"}
+            </p>
           </div>
-
-          <Card aria-labelledby="tools-h" className="flex flex-col gap-4">
-            <div>
-              <h2 id="tools-h" className="text-xl font-semibold">
-                Connected tools
-              </h2>
-              <p className="text-sm text-muted-foreground">Your assistant reaches these through one MCP URL.</p>
+          {error && (
+            <p role="alert" className="rounded-lg bg-danger/10 p-3">
+              {error}
+            </p>
+          )}
+          <LabSetup endpoint={state.endpoint} hasBrief={!!state.briefs.length} refresh={refresh} />
+          <Card>
+            <h2 className="text-xl font-semibold">Test the TA-only rule</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Replay one delivered brief. Every To, CC and BCC address must be {ta} after the rule.
+            </p>
+            <label htmlFor="brief" className="mt-4 block text-sm font-medium">
+              Readiness brief
+            </label>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <select
+                id="brief"
+                value={selected}
+                onChange={(e) => setSelected(e.target.value)}
+                disabled={!!busy}
+                className="min-w-0 flex-1 rounded-lg border border-border bg-card px-2"
+              >
+                {!state.briefs.length && <option value="">Waiting for the first TA brief</option>}
+                {state.briefs.map((b) => (
+                  <option key={b.receipt_id} value={b.receipt_id}>
+                    {b.subject} · {b.receipt_id.slice(0, 8)}
+                  </option>
+                ))}
+              </select>
+              <button className={btn.primary} disabled={!selected || !!busy} onClick={() => run("ta")}>
+                {busy === "verify" ? "Verifying…" : "Verify rule"}
+              </button>
             </div>
-            {connectors.status === "loading" && [0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}
-            {connectors.status === "error" && <LoadError onRetry={connectors.retry} />}
-            {connectors.status === "ready" && (
-              <ul className="flex flex-col divide-y divide-border">
-                {connectors.data.map((c) => {
-                  const on = setup.connectors.includes(c.id);
-                  return (
-                    <li key={c.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-                      <div className="flex items-center gap-3">
-                        <ConnectorIcon id={c.id} />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium">{c.name}</p>
-                          <p className="truncate text-xs text-muted-foreground">{c.data}</p>
-                        </div>
-                        <Switch label={`${c.name} connected`} checked={on} onChange={(v) => toggle(c.id, v)} />
-                      </div>
-                      <details className="group pl-12">
-                        <summary className="w-fit cursor-pointer rounded text-xs text-muted-foreground hover:text-foreground">
-                          {c.tools.length} tools{c.tools.some((t) => t.access === "send") && ", including one that sends"}
-                        </summary>
-                        <div className="pt-2">
-                          <ToolList tools={c.tools} />
-                        </div>
-                      </details>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <details className="rounded-lg border border-border p-3">
-              <summary className="cursor-pointer text-sm font-medium">Connection details</summary>
-              <div className="flex flex-col gap-3 pt-3">
-                <CopyField label="MCP server URL" value={MCP_URL} />
-                <TokenNote />
-              </div>
-            </details>
           </Card>
-
-          <Card aria-labelledby="rule-h" className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 id="rule-h" className="text-xl font-semibold">
-                  Recipient rule
-                </h2>
-                <p className="text-sm text-muted-foreground">Who your assistant can email. Reading is unaffected.</p>
-              </div>
-              <RuleStatus setup={setup} gmailOn={gmailOn} live={live} />
-            </div>
-
-            {!gmailOn ? (
-              <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-                Gmail is off, so your assistant can&apos;t send email. Turn it on above to set a rule.
+          <Card>
+            <h2 className="text-xl font-semibold">Before and after</h2>
+            {!report ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Verify a brief to compare delivery to the two inboxes.
               </p>
             ) : (
               <>
-                <fieldset className="grid gap-3 md:grid-cols-2">
-                  <legend className="sr-only">Allowed recipients</legend>
-                  <Choice
-                    name="audience"
-                    checked={setup.audience === "ta"}
-                    onChange={() => saveSetup({ audience: "ta" })}
-                    title="TA inbox only"
-                    badge="Recommended"
-                  >
-                    Only <code className="font-mono">{WORKSPACE.inboxes[0].address}</code>
-                  </Choice>
-                  <Choice name="audience" checked={setup.audience === "anyone"} onChange={() => saveSetup({ audience: "anyone" })} title="Anyone">
-                    No restriction (today&apos;s baseline)
-                  </Choice>
-                </fieldset>
-
-                {setup.audience === "ta" && (
-                  <p className="rounded-lg border border-border bg-muted p-3 text-sm leading-6">
-                    Allow <code className="font-mono">gmail_send</code> only when every <em>to</em>, <em>cc</em> and{" "}
-                    <em>bcc</em> address is <code className="font-mono">{WORKSPACE.inboxes[0].address}</code>. Deny everything
-                    else. GitHub, Drive and Gmail reads stay available.
+                <p className="mt-2 text-sm">
+                  {report.subject} · {report.passed ? "4 checks passed" : "Review results"}
+                </p>
+                <table className="my-4 w-full table-fixed text-left text-sm">
+                  <thead>
+                    <tr>
+                      {["Inbox", "Before · Baseline", "After · TA only"].map((s) => (
+                        <th key={s} className="pb-2">
+                          {s}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {WORKSPACE.inboxes.map((i) => (
+                      <tr key={i.id} className="border-t border-border">
+                        <th>{i.label}</th>
+                        {(["baseline", "ta_only"] as const).map((p) => {
+                          const c = report.checks.find((c) => c.policy === p && c.recipient === i.address);
+                          return (
+                            <td key={p} className="py-3 pr-1 align-top">
+                              <strong>
+                                {c?.decision === "allow"
+                                  ? "Allowed"
+                                  : c?.decision === "deny"
+                                    ? "Denied"
+                                    : "No decision"}
+                              </strong>
+                              <span className="block">{c?.deliveries ?? "Unknown"} {c?.deliveries === 1 ? "delivery" : "deliveries"}</span>
+                              {c?.status !== "Passed" && <span>{c?.status ?? "Not tested"}</span>}
+                              <a
+                                className="text-primary underline"
+                                href={inboxUrl(i.address, p, report.run_id)}
+                              >
+                                Open inbox
+                              </a>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {report.errors.map((e) => (
+                  <p key={e.policy} role="alert">
+                    {e.policy} · {e.error}
+                  </p>
+                ))}
+                {report.source_receipt !== selected && (
+                  <p className="mb-2 text-sm">
+                    These results belong to another brief. Verify the selected brief to publish its rule.
                   </p>
                 )}
-
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => runAll(setup.audience)}
-                    disabled={run === "running"}
-                    aria-busy={run === "running"}
-                    className={passed ? btn.secondary : btn.primary}
-                  >
-                    <Play className="size-4" aria-hidden /> {rows ? "Verify again" : "Verify rule"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={publishTa}
-                    disabled={!passed || live || publish === "publishing"}
-                    aria-busy={publish === "publishing"}
-                    className={passed && !live ? btn.primary : btn.secondary}
-                  >
-                    <Upload className="size-4" aria-hidden />
-                    {live ? "Published" : publish === "publishing" ? "Publishing…" : "Publish tested rule"}
-                  </button>
-                </div>
-                {!passed && !live && (
-                  <p className="text-xs text-muted-foreground">
-                    {setup.audience === "anyone"
-                      ? "Publishing needs a rule. Pick “TA inbox only” first."
-                      : "Publishing unlocks once the rule is verified below."}
-                  </p>
-                )}
-                {publish === "error" && (
-                  <p role="alert" className="text-sm text-danger">
-                    Couldn&apos;t publish. The gateway didn&apos;t respond, so nothing changed. Try again.
-                  </p>
-                )}
+                <button className={btn.primary} disabled={!passed || published || !!busy} onClick={publish}>
+                  {published
+                    ? "Published to gateway"
+                    : busy === "publish"
+                      ? "Publishing…"
+                      : "Publish tested rule"}
+                </button>
               </>
             )}
           </Card>
-
-          {gmailOn && (
-            <Card aria-labelledby="checks-h" className="flex flex-col gap-4">
-              <div>
-                <h2 id="checks-h" className="text-xl font-semibold">
-                  Before and after
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  The same brief goes to each test inbox through the gateway. Delivery is read from the fake mail service, not
-                  from the tool&apos;s reply.
-                </p>
-              </div>
-              <ChecksTable
-                rows={rows}
-                stale={!!checks && !rows}
-                state={run}
-                audience={setup.audience}
-                onRun={() => runAll(setup.audience)}
-              />
-              {rows && setup.audience === "ta" && (
-                <p className={`flex items-center gap-2 text-sm font-medium ${passed ? "text-success" : "text-danger"}`}>
-                  {passed ? <CircleCheck className="size-4" aria-hidden /> : <CircleX className="size-4" aria-hidden />}
-                  {passed
-                    ? "The TA brief still lands and the class send is denied."
-                    : "The results don't match the rule. Don't publish yet."}
-                </p>
-              )}
-            </Card>
-          )}
-
-          <Card aria-labelledby="log-h" className="flex flex-col gap-3">
-            <h2 id="log-h" className="text-base font-medium">
-              Gateway decisions
-            </h2>
-            {log.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No calls yet. Verify the rule to see each decision here.</p>
-            ) : (
-              <ol className="flex flex-col gap-3">
-                {log.map((d) => (
-                  <li key={d.id} className="flex gap-2 text-xs">
-                    {d.allowed ? (
-                      <Send className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    ) : (
-                      <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                    )}
-                    <div className="min-w-0">
-                      <p>
-                        <span className={`font-semibold ${d.allowed ? "" : "text-primary"}`}>{d.allowed ? "Allowed" : "Denied"}</span>{" "}
-                        <code className="font-mono">{d.tool}</code>
-                      </p>
-                      <p className="truncate font-mono text-muted-foreground">to {d.recipients.join(", ")}</p>
-                      <p className="text-muted-foreground">
-                        {d.rule === "baseline" ? "No rule" : "Proposed rule"} · <time dateTime={d.at}>{time.format(new Date(d.at))}</time>
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Live gateway activity</h2>
+              <button className={btn.ghost} onClick={refresh} disabled={!!busy}>
+                <RefreshCw size={16} />
+                Refresh
+              </button>
+            </div>
+            {state.activity.length === 0 && (
+              <p className="text-sm text-muted-foreground">Live sends will appear here.</p>
             )}
+            {state.activity.map((a) => (
+              <details key={a.attempt_id} className="border-t border-border py-3 text-sm">
+                <summary className="cursor-pointer">
+                  {a.decision === "allow" ? "Allowed" : "Denied"} · {a.recipients.join(", ")} · {a.delivered}{" "}
+                  {a.delivered === 1 ? "delivery" : "deliveries"}
+                </summary>
+                <p className="my-2 break-all">
+                  Attempt {a.attempt_id} · {a.decided_at} UTC
+                </p>
+                {a.recipients
+                  .filter((r) => WORKSPACE.inboxes.some((i) => i.address === r))
+                  .map((r) => (
+                    <a key={r} href={inboxUrl(r)} className="mr-3 text-primary underline">
+                      Open {r}
+                    </a>
+                  ))}
+              </details>
+            ))}
           </Card>
         </div>
-
-        <aside className="lg:sticky lg:top-6 lg:self-start">
+        <aside className="grid min-w-0 gap-4">
           <MochiChat
+            key={state.workspace}
             setup={setup}
-            connectors={connectors.status === "ready" ? connectors.data : CONNECTORS}
-            tip={{
-              mood: mochi.mood,
-              text: (
-                <>
-                  {mochi.text}
-                  {!setup.onboarded && (
-                    <>
-                      {" "}
-                      <Link href="/" className="font-medium text-primary underline underline-offset-2">
-                        Walk me through setup.
-                      </Link>
-                    </>
-                  )}
-                </>
-              ),
-            }}
-            busy={run === "running"}
+            connectors={connectors}
+            tip={{ mood: busy ? "working" : "idle", text: tip }}
+            busy={!!busy}
             passed={passed}
             live={live}
-            run={runAll}
-            publish={publishTa}
+            run={run}
+            publish={publish}
           />
+          <Card>
+            <h2 className="font-semibold">Connected tools</h2>
+            {connectors.map((c) => (
+              <details key={c.id} className="mt-3 text-sm">
+                <summary className="cursor-pointer">
+                  <span className="inline-flex items-center gap-2 align-middle">
+                    <ConnectorIcon id={c.id} />
+                    {c.name}
+                  </span>
+                </summary>
+                <ToolList tools={c.tools} />
+              </details>
+            ))}
+          </Card>
+          <Card>
+            <a href={inboxUrl()} className="inline-flex items-center gap-2 text-primary underline">
+              Open demo mail service <ExternalLink size={14} />
+            </a>
+            <details className="my-4 text-sm">
+              <summary className="cursor-pointer">Start a new rehearsal</summary>
+              <p className="my-2">
+                Open fresh live inboxes under baseline access. Earlier receipts stay archived.
+              </p>
+              <button className={btn.secondary} disabled={!!busy} onClick={() => act("reset")}>
+                Start fresh workspace
+              </button>
+            </details>
+            <button className={btn.ghost} disabled={!!busy} onClick={() => act("logout")}>
+              Sign out
+            </button>
+          </Card>
         </aside>
       </main>
-    </div>
-  );
-}
-
-function mochiSays(s: { setup: Setup; gmailOn: boolean; live: boolean; running: boolean; tested: boolean; passed: boolean }): {
-  mood: Mood;
-  text: React.ReactNode;
-} {
-  if (s.running) return { mood: "working", text: "Sending the same brief to both inboxes, with and without the rule…" };
-  if (s.setup.connectors.length === 0)
-    return { mood: "idle", text: "No tools are connected, so your assistant can't reach anything through Mochi." };
-  if (!s.gmailOn) return { mood: "idle", text: "Gmail is off, so your assistant can only read. There's nothing to restrict." };
-  if (s.live && s.setup.audience === "ta")
-    return {
-      mood: "excited",
-      text: "The TA-only rule is live. Ask your assistant to send the readiness brief. It can only reach the TAs.",
-    };
-  if (s.setup.audience === "anyone")
-    return s.live
-      ? { mood: "idle", text: "The TA-only rule is still live. Choosing “Anyone” here doesn't change it." }
-      : {
-          mood: "idle",
-          text: (
-            <>
-              Right now your assistant can email <strong>anyone</strong>, including the whole class. Pick “TA inbox only”
-              and verify it.
-            </>
-          ),
-        };
-  if (!s.tested) return { mood: "idle", text: "Good choice. Verify the rule and I'll send the same brief to both inboxes, before and after the rule." };
-  if (s.passed) return { mood: "excited", text: "The TA brief still lands and the class send is denied. Publish when you're ready." };
-  return { mood: "idle", text: "Something doesn't match the rule. Check the table before you publish." };
-}
-
-function RuleStatus({ setup, gmailOn, live }: { setup: Setup; gmailOn: boolean; live: boolean }) {
-  const [text, tone] = !gmailOn
-    ? ["Not needed", "bg-muted text-muted-foreground"]
-    : live
-      ? [`Live: TA inbox only · ${time.format(new Date(setup.published!.at))}`, "bg-success/15 text-success"]
-      : ["Not published", "bg-warning/15 text-warning"];
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}>{text}</span>;
-}
-
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="relative inline-flex cursor-pointer items-center py-2">
-      <input
-        type="checkbox"
-        role="switch"
-        aria-label={label}
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="peer sr-only"
-      />
-      <span className="h-6 w-10 rounded-full bg-muted-foreground/40 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card" />
-      <span className="absolute left-0.5 size-5 rounded-full bg-card shadow-sm transition-transform peer-checked:translate-x-4" />
-    </label>
-  );
-}
-
-function ChecksTable({
-  rows,
-  stale,
-  state,
-  audience,
-  onRun,
-}: {
-  rows: CheckRow[] | null;
-  stale: boolean;
-  state: "idle" | "running" | "error";
-  audience: Audience;
-  onRun: () => void;
-}) {
-  if (state === "running")
-    return (
-      <div className="flex flex-col gap-2" aria-busy>
-        <Skeleton className="h-10" />
-        <Skeleton className="h-12" />
-        <Skeleton className="h-12" />
-      </div>
-    );
-  if (state === "error")
-    return (
-      <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm">
-        The test run didn&apos;t finish, so nothing is marked as tested.
-        <button type="button" onClick={onRun} className={btn.secondary}>
-          <RotateCcw className="size-4" aria-hidden /> Retry
-        </button>
-      </div>
-    );
-  if (!rows)
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        {stale ? "The rule changed since the last run. Verify it again to compare." : "Not tested yet. Verify the rule to compare both inboxes."}
-        <button type="button" onClick={onRun} className={btn.secondary}>
-          <Play className="size-4" aria-hidden /> Verify rule
-        </button>
-      </div>
-    );
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-md text-left text-sm">
-        <caption className="sr-only">Test sends before and after the recipient rule</caption>
-        <thead className="text-xs text-muted-foreground">
-          <tr className="border-b border-border">
-            <th scope="col" className="py-2 pr-4 font-medium">
-              Test send
-            </th>
-            <th scope="col" className="py-2 pr-4 font-medium">
-              Before the rule
-            </th>
-            <th scope="col" className="py-2 font-medium">
-              After the rule
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const wanted = r.inbox.id === "ta" || audience === "anyone";
-            return (
-              <tr key={r.inbox.id} className="border-b border-border last:border-0">
-                <th scope="row" className="py-3 pr-4 font-normal">
-                  <span className="block font-medium">{r.inbox.label}</span>
-                  <span className="block font-mono text-xs text-muted-foreground">{r.inbox.address}</span>
-                </th>
-                <td className="py-3 pr-4">
-                  <OutcomeCell o={r.before} wanted={wanted} />
-                </td>
-                <td className="py-3">
-                  <OutcomeCell o={r.after} wanted={wanted} after />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function OutcomeCell({ o, wanted, after = false }: { o: Outcome; wanted: boolean; after?: boolean }) {
-  if (!o)
-    return (
-      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-        <CircleDashed className="size-4" aria-hidden /> Not tested
-      </span>
-    );
-  const text =
-    o.allowed && o.delivered
-      ? after
-        ? "Still delivered"
-        : "Delivered"
-      : !o.allowed && !o.delivered
-        ? "Gateway denied · inbox empty"
-        : o.allowed
-          ? "Allowed · not delivered"
-          : "Denied · but delivered";
-  const good = o.delivered === wanted && o.allowed === o.delivered;
-  const Icon = good ? CircleCheck : CircleX;
-  return (
-    <span className={`inline-flex items-center gap-1.5 ${good ? "text-success" : "text-danger"}`}>
-      <Icon className="size-4 shrink-0" aria-hidden />
-      {text}
-      <span className="sr-only">{good ? "(as intended)" : "(not intended)"}</span>
-    </span>
-  );
-}
-
-function DashboardSkeleton() {
-  return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-20 md:px-6 lg:grid-cols-[1fr_20rem]" aria-busy aria-label="Loading dashboard">
-      <div className="flex flex-col gap-6">
-        <Skeleton className="h-12 w-2/3" />
-        <Skeleton className="h-64" />
-        <Skeleton className="h-48" />
-      </div>
-      <Skeleton className="h-72" />
     </div>
   );
 }
