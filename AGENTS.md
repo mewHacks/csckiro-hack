@@ -2,17 +2,15 @@
 
 ## Project Structure & Module Organization
 
-- Next.js routes live in `app/`, shared React components in `components/`, frontend mocks in `lib/`, and mascot assets in `public/`.
-- `toolprint/` contains the Python MCP gateway, SQLite mail store, and lecturer dashboard. See `tests/` for gateway tests, `fixtures/` for synthetic data, and `scripts/` for demo helpers.
-- `desktop/` contains the optional Electron companion.
+- Next.js routes live in `app/`, shared React components in `components/`, gateway client types and helpers in `lib/`, and mascot assets in `public/`.
+- `toolprint/` contains the Python MCP gateway, SQLite mail store, and lecturer APIs. See `tests/` for gateway tests, `fixtures/` for synthetic data, and `scripts/` for demo helpers.
 
 ## Build, Test, and Development Commands
 
-- Run `npm ci` to install dependencies and `npm run dev` to serve the web app on port 3000.
-- Run `npm run build` for a production build and `npm start` to serve it.
+- Run `npm ci` to install dependencies before building the web app.
+- Run `npm run build` for a production build and serve the exported assets with the Python gateway.
 - Run `npm run lint` for ESLint and `npm run check` for frontend rule checks.
 - Install Python dependencies with `uv sync --frozen --python 3.11`. Follow the [README](README.md) for gateway credentials and startup.
-- From `desktop/`, run `npm install` and `npm start` to launch Electron.
 
 ## Coding Style & Naming Conventions
 
@@ -20,7 +18,7 @@ Indent TypeScript and TSX with two spaces and Python with four. Use PascalCase f
 
 ## Testing Guidelines
 
-Run `.venv/bin/pytest -q`. Use `tests/test_*.py` and `test_*` functions for gateway regressions. For policy changes, cover allowed and denied recipients and verify the resulting SQLite deliveries. The repository defines no coverage threshold. Extend `lib/check.mjs` for frontend rule or suggestion regressions.
+Run `.venv/bin/pytest -q`. Use `tests/test_*.py` and `test_*` functions for gateway regressions. For policy changes, cover allowed and denied recipients and verify the resulting SQLite deliveries. The repository defines no coverage threshold. Extend `lib/check.mjs` for frontend verification-result regressions.
 
 ## Commit & Pull Request Guidelines
 

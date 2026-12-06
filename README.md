@@ -4,30 +4,20 @@ Built by Team Mochi for the Sunway × Kiro hackathon.
 
 Mochi shows what your AI assistant can do with its connected tools, lets you narrow that access, and proves the workflow still works afterwards. See [docs/proj-brief.md](docs/proj-brief.md).
 
-## Run it
+## Run the web app
 
-```bash
-npm install
-npm run dev      # http://localhost:3000
-npm run check    # self-check for the recipient rule and tool suggestions
+Build the Mochi interface, then start the Python gateway below. The gateway serves the web build and MCP endpoint on the same port.
+
+```sh
+npm ci
+npm run build
 ```
 
-## What's here
+Open [Mochi](http://localhost:18765/) with the lecturer key. Onboarding, connection details, Mochi chat, and the live policy console share one workspace. The setup guide opens automatically for an empty workspace. **Demo Gmail** opens a separate read-only mail service page at `/demo/gmail/` using the same lecturer session. Each **Open inbox** link in the comparison selects the exact verification run, phase and recipient. Opening Demo Gmail from the header shows live mail.
 
-| Path | What it does |
-|---|---|
-| `app/page.tsx` | Onboarding with Mochi, the companion: workflow → suggested tools → who can receive email → connect Claude Desktop (through the bridge) or Codex |
-| `app/dashboard/page.tsx` | Manual setup: turn connectors on or off, choose the recipient rule, run before/after checks, publish |
-| `components/mochi-chat.tsx` | Chat with Mochi by text or voice. Mochi runs the same dashboard actions: explains access, restricts sends, runs checks, publishes after you confirm |
-| `lib/api.ts` | The contract with the gateway: types, the recipient check, and mocked calls |
-| `lib/hooks.ts` | Setup saved in localStorage, plus a small loading hook |
-| `components/` | The companion and shared UI |
-| `toolprint/` | The hosted MCP gateway: three lab read tools and the policy-checked `gmail_send` tool over a SQLite mail store (see below) |
-| `tests/`, `scripts/` | Gateway tests, an SDK smoke send, and the Claude Desktop bridge |
+The Dockerfile builds the web assets in a Node stage and serves them from the Python container. The browser uses same-origin lecturer APIs. Claude Desktop uses its separate MCP credential.
 
-## Connecting the UI to the gateway
-
-The web UI still runs on the mocks in `lib/api.ts`, using the gateway's real tool names (`gmail_send` and the three lab read tools) and mailboxes (`tas@lab.example`, `class@lab.example`). The Python gateway below is real. The UI shows `http://127.0.0.1:18765/mcp` as the MCP URL; set `NEXT_PUBLIC_TOOLPRINT_MCP_URL` to your tunnel or hosted URL for the demo. The UI never shows the token: assistants use the `TOOLPRINT_TOKEN` from `.demo/gateway.env`. To join them, replace the bodies of `getConnectors`, `runChecks` and `publishRule` with `fetch()` calls to the gateway, and keep the types.
+For UI development, start the Python gateway first, then run `npm run dev`. The Next.js development server forwards lecturer requests to port 18765. Set `MOCHI_DEV_GATEWAY` to use another local gateway.
 
 ## Gateway (Python MCP server)
 
@@ -91,9 +81,9 @@ sqlite3 -readonly -header .demo/mail.sqlite3 \
 
 Open [the lecturer console](http://localhost:18765/dashboard/) and enter the separate lecturer key. For the tunnel demo, configure `TOOLPRINT_MCP_URL` as the trusted public HTTPS endpoint before starting the gateway. The running Mac setup loads `.demo/gateway.env` with Uvicorn's `--env-file` flag and reads the lecturer key from the owner-only file specified by `TOOLPRINT_LECTURER_KEY_FILE`.
 
-1. Select the delivered readiness brief and click **Verify rule**. Inspect each test cell for the decision and corresponding inbox evidence.
+1. Select the delivered readiness brief and click **Verify rule**. Use **Open inbox** in each cell to inspect the corresponding mailbox.
 2. Click **Publish tested rule** after all four checks pass. The live gateway reads the persisted rule for subsequent agent calls.
-3. Ask Claude Desktop to resend that exact brief to the TA inbox. Click **Refresh** under **Live gateway activity** and expand the new delivery. The recorded run includes a separate SDK send to the class inbox that the live gateway denied. [Published rule and live receipts](docs/evidence/published-live-rule.json)
+3. Ask Claude Desktop to resend that exact brief to the TA inbox. Click **Refresh** under **Live gateway activity** and open the TA inbox to read the delivered message. The recorded run includes a separate SDK send to the class inbox that the live gateway denied. [Published rule and live receipts](docs/evidence/published-live-rule.json)
 
 For another rehearsal, **Start fresh workspace** creates empty live inboxes on baseline access. Earlier receipts and tests remain in the database. Send a new readiness brief before verifying.
 
@@ -111,17 +101,3 @@ Each run has separate baseline and TA-only inboxes. Only the verification creden
 Run `.venv/bin/pytest -q` for the transport and delivery tests. In a shell with the demo token exported, run `.venv/bin/python scripts/smoke_send.py https://YOUR-TUNNEL-HOST/mcp` for an actual SDK send. Its subject is **SDK transport check**, so the two clients' messages are distinguishable.
 
 Built with the official Python MCP SDK, Starlette, Uvicorn, SQLite, and Codex.
-
-## Optional: desktop companion
-
-The demo uses the web app. `desktop/` holds an experimental Electron version of Mochi that isn't started by default.
-
-Mochi is a floating mascot that stays on your desktop. Click it, or press ⌘⇧Space (Ctrl+Shift+Space on Windows), to open the chat. On first launch, Mochi asks about your workflow, suggests the tools you need, and asks who it may email. Drag Mochi to move it. Right-click Mochi, or use the tray icon, to open the web dashboard or quit.
-
-```bash
-cd desktop
-npm install
-npm start        # set MOCHI_URL to point "Open web dashboard" somewhere other than localhost:3000
-```
-
-This build is UI only: Mochi's replies are canned. Swap `agentReply()` in `desktop/src/panel.js` for the real agent.

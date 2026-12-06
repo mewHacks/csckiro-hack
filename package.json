@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": ".venv/bin/uvicorn toolprint.app:create_app --factory --host 127.0.0.1 --port 18765",
     "lint": "eslint",
     "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lib/check.mjs"
   },
