@@ -1,5 +1,7 @@
 Mochi Hackathon Project Brief
 
+Team Mochi
+
 Mochi helps people see what their AI assistant can do with connected tools, narrow access that goes beyond what they intended, and verify that their workflow still works. For the Sunway × Kiro hackathon, we’ll use GitHub, Drive, and Gmail to prepare an AWS lab release with the demo agent, then show how Mochi limits who can receive the readiness brief.
 
 Problem

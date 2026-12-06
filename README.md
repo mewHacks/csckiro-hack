@@ -1,5 +1,7 @@
 # Mochi
 
+Built by Team Mochi for the Sunway × Kiro hackathon.
+
 Mochi shows what your AI assistant can do with its connected tools, lets you narrow that access, and proves the workflow still works afterwards. See [docs/proj-brief.md](docs/proj-brief.md).
 
 ## Run it
@@ -29,7 +31,7 @@ The web UI still runs on the mocks in `lib/api.ts`, using the gateway's real too
 
 ## Gateway (Python MCP server)
 
-ToolPrint exposes a synthetic Friday lab workspace through one authenticated MCP endpoint. Three read tools return the GitHub release and CI, Drive handout and rehearsal notes, and Gmail TA thread from [the lab fixture](fixtures/friday-lab.json). The fourth tool, `gmail_send`, records deliveries to `tas@lab.example` or `class@lab.example` in SQLite.
+Mochi exposes a synthetic Friday lab workspace through one authenticated MCP endpoint. Three read tools return the GitHub release and CI, Drive handout and rehearsal notes, and Gmail TA thread from [the lab fixture](fixtures/friday-lab.json). The fourth tool, `gmail_send`, records deliveries to `tas@lab.example` or `class@lab.example` in SQLite.
 
 ### Run the gateway
 

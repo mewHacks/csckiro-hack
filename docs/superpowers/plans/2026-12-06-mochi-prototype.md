@@ -1,8 +1,8 @@
-# ToolPrint hosted prototype build plan
+# Mochi hosted prototype build plan
 
 **Goal.** A lecturer can restrict an AI assistant to emailing one TA inbox, verify the effect on a real tool call, and publish the rule knowing that the lab-readiness workflow still works.
 
-**Architecture.** Claude Desktop (via a transport bridge) or Codex → hosted HTTPS `/mcp` → ToolPrint recipient check → synthetic connectors. A lecturer dashboard in the same app runs comparisons through that endpoint. It reads gateway decisions and fake-inbox deliveries from separate records. Only the fake mail connector writes deliveries.
+**Architecture.** Claude Desktop (via a transport bridge) or Codex → hosted HTTPS `/mcp` → Mochi recipient check → synthetic connectors. A lecturer dashboard in the same app runs comparisons through that endpoint. It reads gateway decisions and fake-inbox deliveries from separate records. Only the fake mail connector writes deliveries.
 
 **Proposed stack.** One Python process using the official MCP SDK, Starlette, SQLite on a persistent volume, and a server-rendered dashboard. Use the team's quickest available HTTPS container host, one instance, and one worker. Pin the SDK version that passes the hosted smoke test. A small deterministic recipient check is sufficient for this rule. AGT integration and native packaging can wait.
 
@@ -74,6 +74,6 @@ The dashboard published run `ca0081bf6c1b493589d7c79ff27910da`. Claude Desktop d
 ## 5. Record and submit
 
 - [ ] **Four-minute finals rehearsal.** Use 25 seconds to introduce the lecturer and the unintended audience. Spend 45 seconds showing the three sources and stale handout finding, 90 seconds testing and publishing the rule, and 40 seconds opening the live TA brief. Use the remaining 40 seconds for the architecture, distinction from existing tools, and the limits of the result. A successful rehearsal also supplies the YouTube recording.
-- [ ] For the creativity slide, acknowledge AgentWard's permission recommendations, enforcement, and tests. Show ToolPrint's specific user experience: the lecturer chooses a recipient in plain language and sees the effect in both inboxes before publishing. Limit the security claim to sends through this gateway. [AgentWard workflow](https://agentward.ai/how-it-works) · [AgentWard verification](https://github.com/agentward-ai/agentward)
+- [ ] For the creativity slide, acknowledge AgentWard's permission recommendations, enforcement, and tests. Show Mochi's specific user experience: the lecturer chooses a recipient in plain language and sees the effect in both inboxes before publishing. Limit the security claim to sends through this gateway. [AgentWard workflow](https://agentward.ai/how-it-works) · [AgentWard verification](https://github.com/agentward-ai/agentward)
 - [ ] **Cut first if behind:** visual polish, extra findings, and additional connector actions. Keep the working client, three reads, enforced recipient check, independent inbox evidence, and publication. If venue connectivity is unreliable during judging, use the recording of a completed run and keep the runnable build available.
 - [ ] Run the full suite with `pytest -q` and rehearse a clean start using the README. By 3:45 PM have the live app or runnable build, public or unlisted YouTube demo, viewable pitch deck, and GitHub repository with setup steps and credits for libraries, starter code, and AI tools. Test judge access and submit by **4:00 PM MYT**. [Official submission rules and scoring](../../InfoPack.pdf)
