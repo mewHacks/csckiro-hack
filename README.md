@@ -30,9 +30,9 @@ echo "Lecturer key: $MOCHI_LECTURER_KEY"
 .venv/bin/uvicorn mochi.app:create_app --factory --host 127.0.0.1 --port 18765
 ```
 
-Open **http://localhost:18765** and sign in with the lecturer key.
+Open **[http://localhost:18765](https://unconsumable-collotypic-qiana.ngrok-free.dev/dashboard/)** and sign in with the lecturer key.
 
-Local lecturer key: mochi-rhkksu0h7glg2hy9r5i8
+Local lecturer key: 9vd1766uWkgAaMv1xHFg6G2-O8DzDmKdYKzPGy1RkrM
 
 **Optional, so Mochi can propose tools from a chat:** before starting, set `MOCHI_SETUP_MODEL` (any Chat Completions model with JSON mode) and `OPENAI_API_KEY` (or `MOCHI_SETUP_API_KEY`). For another OpenAI-compatible service, also set `MOCHI_SETUP_API_BASE`.
 
