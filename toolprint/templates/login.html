@@ -1,6 +1,0 @@
-{% extends "base.html" %}{% block main %}
-<main class="login card"><h1>Open the lecturer console</h1><p>Use the lecturer key for the Friday AWS lab.</p>
-<form method="post" action="/dashboard/login"><label for="key">Lecturer key</label>
-<input id="key" name="key" type="password" autocomplete="current-password" required autofocus>
-{% if error %}<p role="alert">{{ error }}</p>{% endif %}<button>Open workspace</button></form></main>
-{% endblock %}

@@ -3,7 +3,7 @@ import secrets
 from pathlib import Path
 
 from starlette.datastructures import Headers
-from starlette.responses import JSONResponse, RedirectResponse
+from starlette.responses import JSONResponse
 from starlette.routing import Mount
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -20,14 +20,11 @@ class DemoAccess:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
         if scope["type"] == "http":
-            if scope["path"] in ("/", "/dashboard"):
-                await RedirectResponse("/dashboard/")(scope, receive, send)
-                return
-            if scope["path"].startswith("/dashboard/"):
-                await self.app(scope, receive, send)
-                return
             if scope["path"] == "/healthz" and scope["method"] == "GET":
                 await JSONResponse({"status": "ok"})(scope, receive, send)
+                return
+            if scope["path"].split("/", 2)[1] != "mcp":
+                await self.app(scope, receive, send)
                 return
             header = Headers(scope=scope).get("authorization", "").encode()
             mail_scope = None
@@ -60,5 +57,5 @@ def create_app() -> ASGIApp:
         if operator == token:
             raise RuntimeError("Use separate agent and lecturer credentials.")
         endpoint = os.getenv("TOOLPRINT_MCP_URL", "http://127.0.0.1:8000/mcp")
-        app.routes.insert(0, Mount("/dashboard", create_dashboard(mail, gateway, endpoint, operator)))
+        app.routes.append(Mount("/", create_dashboard(mail, gateway, endpoint, operator)))
     return DemoAccess(app, token, mail)

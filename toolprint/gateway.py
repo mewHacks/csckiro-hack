@@ -11,7 +11,7 @@ def create_gateway(mail: MailStore, public_host: str | None) -> FastMCP:
     if public_host:
         hosts.append(public_host)
     server = FastMCP(
-        "ToolPrint Lab",
+        "Mochi Lab",
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(
