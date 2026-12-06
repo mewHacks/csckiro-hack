@@ -194,8 +194,7 @@ docs/        Brief, diagram, evidence, images
 
 - **Starter code:** Next.js `create-next-app` scaffold. Everything else was built during the hackathon.
 - **Libraries:** Next.js, React, Tailwind CSS, lucide-react, Geist; MCP Python SDK, Starlette, Uvicorn, httpx, `mcp-proxy`, pytest, uv.
-- **AI tools:** Claude Code (web app, docs) and Codex (gateway). The setup agent calls an OpenAI-compatible model you configure.
-<!-- TODO: add Kiro here if the team used it. -->
-- **Mascot:** <!-- TODO: credit the creator or tool used for the Mochi mascot art. -->
+- **AI tools:** Kiro, Claude Code (web app, docs) and Codex (gateway). The setup agent calls an OpenAI-compatible model you configure.
+- **Mascot:** the Mochi mascot art was made with ChatGPT.
 - **Data:** all synthetic, using the reserved `.example` domain.
 - **Logos:** GitHub, Gmail and Google Drive are trademarks of their owners.
