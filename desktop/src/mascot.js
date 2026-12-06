@@ -1,5 +1,5 @@
 // Floating mascot: click to open the chat panel, drag to move, right-click for the menu.
-const btn = document.getElementById("pip");
+const btn = document.getElementById("mochi");
 const img = document.getElementById("img");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const SRC = {
@@ -14,7 +14,7 @@ function setMood(m) {
   img.classList.toggle("idle", mood === "idle");
 }
 setMood("idle");
-window.pip.onMood(setMood);
+window.mochi.onMood(setMood);
 
 let start = null;
 let moved = false;
@@ -24,7 +24,7 @@ btn.addEventListener("pointerdown", (e) => {
   start = { x: e.screenX, y: e.screenY };
   moved = false;
   btn.setPointerCapture(e.pointerId);
-  window.pip.dragStart(e.clientX, e.clientY);
+  window.mochi.dragStart(e.clientX, e.clientY);
 });
 
 btn.addEventListener("pointermove", (e) => {
@@ -34,7 +34,7 @@ btn.addEventListener("pointermove", (e) => {
 function endDrag() {
   if (!start) return;
   start = null;
-  window.pip.dragEnd();
+  window.mochi.dragEnd();
 }
 btn.addEventListener("pointerup", endDrag);
 btn.addEventListener("lostpointercapture", endDrag); // e.g. the OS interrupts the drag: stop following the cursor
@@ -44,10 +44,10 @@ btn.addEventListener("click", () => {
     moved = false;
     return;
   }
-  window.pip.toggle();
+  window.mochi.toggle();
 });
 
 btn.addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  window.pip.menu();
+  window.mochi.menu();
 });

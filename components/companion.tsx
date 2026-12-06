@@ -1,12 +1,12 @@
 import Image from "next/image";
 
-export const COMPANION_NAME = "Pip";
+export const COMPANION_NAME = "Mochi";
 
 export type Mood = "idle" | "excited" | "working";
 
 const GIF = { excited: "/excited.gif", working: "/working.gif" } as const;
 
-function Mascot({ mood, className }: { mood: Mood; className: string }) {
+export function Mascot({ mood, className }: { mood: Mood; className: string }) {
   if (mood === "idle") {
     return (
       <Image

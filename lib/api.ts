@@ -135,6 +135,14 @@ export async function runChecks(approved: string[] | null, ws: Workspace = WORKS
   return { rows, decisions };
 }
 
+// The demo's pass condition: the TA brief still lands, and the class send is denied with nothing delivered.
+export function rulePasses(rows: CheckRow[] | null | undefined) {
+  const after = (id: Inbox["id"]) => rows?.find((r) => r.inbox.id === id)?.after;
+  const ta = after("ta");
+  const cls = after("class");
+  return !!ta?.allowed && !!ta.delivered && !!cls && !cls.allowed && !cls.delivered;
+}
+
 export async function publishRule(approved: string[]) {
   await wait(700);
   return { publishedAt: new Date().toISOString(), approved };

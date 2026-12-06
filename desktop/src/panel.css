@@ -67,7 +67,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wr
 .msg { max-width: 88%; padding: 9px 12px; border-radius: 16px; overflow-wrap: anywhere; }
 .msg > * + * { margin-top: 8px; }
 .msg p { margin: 0; }
-.pip { align-self: flex-start; background: var(--card); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.mochi { align-self: flex-start; background: var(--card); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 .me { align-self: flex-end; background: var(--primary); color: var(--primary-foreground); border-bottom-right-radius: 4px; white-space: pre-wrap; }
 .muted { color: var(--muted-foreground); font-size: 12px; }
 

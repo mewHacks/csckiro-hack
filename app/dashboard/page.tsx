@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CircleCheck, CircleDashed, CircleX, Play, RotateCcw, Send, ShieldCheck, Upload } from "lucide-react";
-import { Companion, type Mood } from "@/components/companion";
+import { type Mood } from "@/components/companion";
+import { MochiChat } from "@/components/mochi-chat";
 import { Brand, btn, Card, Choice, ConnectorIcon, CopyField, LoadError, Skeleton, ToolList } from "@/components/ui";
 import {
   approvedFor,
+  CONNECTORS,
   getConnectors,
   publishRule,
+  rulePasses,
   runChecks,
   WORKSPACE,
   type Audience,
@@ -33,31 +36,34 @@ export default function Dashboard() {
 
   const gmailOn = setup.connectors.includes("gmail");
   const rows = checks?.audience === setup.audience ? checks.rows : null;
-  const ta = rows?.find((r) => r.inbox.id === "ta")?.after;
-  const cls = rows?.find((r) => r.inbox.id === "class")?.after;
-  const passed = setup.audience === "ta" && !!ta?.delivered && !!cls && !cls.allowed && !cls.delivered;
+  const passed = setup.audience === "ta" && rulePasses(rows);
   const live = gmailOn && setup.published?.audience === "ta";
 
-  async function runAll(audience: Audience) {
+  // Shared by the buttons and by Mochi's chat, so both drive the same state.
+  async function runAll(audience: Audience): Promise<CheckRow[] | null> {
     setRun("running");
     try {
       const res = await runChecks(approvedFor(audience));
       setChecks({ audience, rows: res.rows });
       setLog((l) => [...res.decisions.toReversed(), ...l].slice(0, 20));
       setRun("idle");
+      return res.rows;
     } catch {
       setRun("error");
+      return null;
     }
   }
 
-  async function publishTa() {
+  async function publishTa(): Promise<boolean> {
     setPublish("publishing");
     try {
       const res = await publishRule(approvedFor("ta")!);
       saveSetup({ published: { audience: "ta", at: res.publishedAt } });
       setPublish("idle");
+      return true;
     } catch {
       setPublish("error");
+      return false;
     }
   }
 
@@ -65,7 +71,7 @@ export default function Dashboard() {
     saveSetup({ connectors: on ? [...setup!.connectors, id] : setup!.connectors.filter((c) => c !== id) });
   }
 
-  const pip = pipSays({ setup, gmailOn, live, running: run === "running", tested: !!rows, passed });
+  const mochi = mochiSays({ setup, gmailOn, live, running: run === "running", tested: !!rows, passed });
 
   return (
     <div className="flex flex-1 flex-col">
@@ -244,22 +250,6 @@ export default function Dashboard() {
               )}
             </Card>
           )}
-        </div>
-
-        <aside className="flex flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
-          <Card aria-label="Companion">
-            <Companion mood={pip.mood} layout="stack">
-              {pip.text}
-              {!setup.onboarded && (
-                <>
-                  {" "}
-                  <Link href="/" className="font-medium text-primary underline underline-offset-2">
-                    Let me walk you through it.
-                  </Link>
-                </>
-              )}
-            </Companion>
-          </Card>
 
           <Card aria-labelledby="log-h" className="flex flex-col gap-3">
             <h2 id="log-h" className="text-base font-medium">
@@ -291,13 +281,41 @@ export default function Dashboard() {
               </ol>
             )}
           </Card>
+        </div>
+
+        <aside className="lg:sticky lg:top-6 lg:self-start">
+          <MochiChat
+            setup={setup}
+            connectors={connectors.status === "ready" ? connectors.data : CONNECTORS}
+            tip={{
+              mood: mochi.mood,
+              text: (
+                <>
+                  {mochi.text}
+                  {!setup.onboarded && (
+                    <>
+                      {" "}
+                      <Link href="/" className="font-medium text-primary underline underline-offset-2">
+                        Walk me through setup.
+                      </Link>
+                    </>
+                  )}
+                </>
+              ),
+            }}
+            busy={run === "running"}
+            passed={passed}
+            live={live}
+            run={runAll}
+            publish={publishTa}
+          />
         </aside>
       </main>
     </div>
   );
 }
 
-function pipSays(s: { setup: Setup; gmailOn: boolean; live: boolean; running: boolean; tested: boolean; passed: boolean }): {
+function mochiSays(s: { setup: Setup; gmailOn: boolean; live: boolean; running: boolean; tested: boolean; passed: boolean }): {
   mood: Mood;
   text: React.ReactNode;
 } {

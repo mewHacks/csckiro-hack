@@ -2,7 +2,7 @@
   "name": "toolprint-companion",
   "version": "0.1.0",
   "private": true,
-  "description": "Pip, the ToolPrint desktop companion",
+  "description": "Mochi, the ToolPrint desktop companion",
   "main": "main.js",
   "scripts": {
     "start": "electron ."

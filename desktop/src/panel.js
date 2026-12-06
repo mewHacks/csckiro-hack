@@ -1,7 +1,7 @@
-// Pip's chat panel. UI-only build: onboarding is real, agent replies are canned (see agentReply).
-// `pip` is the global from preload.js (contextBridge); redeclaring it is a SyntaxError.
+// Mochi's chat panel. UI-only build: onboarding is real, agent replies are canned (see agentReply).
+// `mochi` is the global from preload.js (contextBridge); redeclaring it is a SyntaxError.
 const $ = (s) => document.querySelector(s);
-const KEY = "pip.setup";
+const KEY = "mochi.setup";
 const TA = "ta-team@aws-lab.test";
 
 // ponytail: mirrors lib/api.ts; fetch from the ToolPrint gateway once it serves this
@@ -67,7 +67,7 @@ function h(tag, props = {}, ...kids) {
 
 const scroll = () => log.scrollTo({ top: log.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 function say(...kids) {
-  const m = h("div", { class: "msg pip" }, ...kids.map((k) => (typeof k === "string" ? h("p", {}, k) : k)));
+  const m = h("div", { class: "msg mochi" }, ...kids.map((k) => (typeof k === "string" ? h("p", {}, k) : k)));
   log.append(m);
   scroll();
   return m;
@@ -77,23 +77,23 @@ function me(text) {
   scroll();
 }
 async function think(ms = 900) {
-  pip.mood("working");
-  const dots = h("div", { class: "msg pip typing", role: "status", "aria-label": "Pip is typing" }, h("span"), h("span"), h("span"));
+  mochi.mood("working");
+  const dots = h("div", { class: "msg mochi typing", role: "status", "aria-label": "Mochi is typing" }, h("span"), h("span"), h("span"));
   log.append(dots);
   scroll();
   await wait(ms);
   dots.remove();
-  pip.mood("idle");
+  mochi.mood("idle");
 }
 function cheer() {
-  pip.mood("excited");
-  setTimeout(() => pip.mood("idle"), 2500);
+  mochi.mood("excited");
+  setTimeout(() => mochi.mood("idle"), 2500);
 }
 
 function setComposer() {
   const pending = stage === "tools" || stage === "audience";
   input.disabled = send.disabled = busy || pending;
-  input.placeholder = busy ? "Pip is thinking…" : pending ? "Choose an option above" : stage === "workflow" ? "Describe a task…" : "Ask Pip…";
+  input.placeholder = busy ? "Mochi is thinking…" : pending ? "Choose an option above" : stage === "workflow" ? "Describe a task…" : "Ask Mochi…";
 }
 function renderStatus() {
   const n = setup.connectors.length;
@@ -118,7 +118,7 @@ function chips(options, onPick) {
   }
   return group;
 }
-const dashboardButton = () => h("button", { type: "button", class: "btn", onclick: () => pip.openDashboard() }, "Open web dashboard");
+const dashboardButton = () => h("button", { type: "button", class: "btn", onclick: () => mochi.openDashboard() }, "Open web dashboard");
 
 async function run(fn) {
   busy = true;
@@ -145,10 +145,10 @@ async function hello() {
     say(`Hi again! I'm connected to ${names(setup.connectors) || "no tools yet"}. What are we working on?`);
     return;
   }
-  pip.show();
+  mochi.show();
   await run(async () => {
     await think(500);
-    say("Hi, I'm Pip! I live on your desktop and help you get work done with your tools.");
+    say("Hi, I'm Mochi! I live on your desktop and help you get work done with your tools.");
     await think(700);
     say("To start, what does a typical day look like? Tell me one task you'd hand to an assistant.", chips(EXAMPLES.map((e) => [e.label, e.text]), (text) => onUser(text)));
   });
@@ -368,8 +368,8 @@ function closeSheet() {
 
 $("#gear").addEventListener("click", openSheet);
 $("#sheet-close").addEventListener("click", closeSheet);
-$("#close").addEventListener("click", () => pip.hide());
-$("#hint").textContent = `${pip.shortcut} to show or hide`;
+$("#close").addEventListener("click", () => mochi.hide());
+$("#hint").textContent = `${mochi.shortcut} to show or hide`;
 $("#composer").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = input.value;
@@ -391,7 +391,7 @@ input.addEventListener("input", grow);
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!sheet.hidden) closeSheet();
-  else pip.hide();
+  else mochi.hide();
 });
 window.addEventListener("focus", () => {
   if (sheet.hidden && !input.disabled) input.focus();

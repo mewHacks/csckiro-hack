@@ -1,4 +1,4 @@
-// Pip's main process: a floating mascot window, a chat panel, a tray icon and a global shortcut.
+// Mochi's main process: a floating mascot window, a chat panel, a tray icon and a global shortcut.
 const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, nativeTheme, screen, shell } = require("electron");
 const path = require("node:path");
 
@@ -7,7 +7,7 @@ const ASSETS = path.join(__dirname, "..", "public");
 const PRELOAD = path.join(__dirname, "preload.js");
 const DASHBOARD_URL = process.env.TOOLPRINT_URL || "http://localhost:3000/dashboard";
 const SHORTCUT = "CommandOrControl+Shift+Space";
-const PIP = 128;
+const MASCOT_SIZE = 128;
 const PANEL = { width: 380, height: 580 };
 const GAP = 8;
 const MOODS = new Set(["idle", "working", "excited"]);
@@ -21,10 +21,10 @@ const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 function createMascot() {
   const { workArea } = screen.getPrimaryDisplay();
   mascot = new BrowserWindow({
-    width: PIP,
-    height: PIP,
-    x: workArea.x + workArea.width - PIP - 24,
-    y: workArea.y + workArea.height - PIP - 24,
+    width: MASCOT_SIZE,
+    height: MASCOT_SIZE,
+    x: workArea.x + workArea.width - MASCOT_SIZE - 24,
+    y: workArea.y + workArea.height - MASCOT_SIZE - 24,
     frame: false,
     transparent: true,
     backgroundColor: "#00000000",
@@ -79,12 +79,12 @@ const toggle = () => (panel.isVisible() ? hide() : show());
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(ASSETS, "mascot.png")).resize({ width: 18, height: 18 });
   tray = new Tray(icon);
-  tray.setToolTip("Pip");
+  tray.setToolTip("Mochi");
   menu = Menu.buildFromTemplate([
-    { label: "Show or hide Pip", accelerator: SHORTCUT, click: toggle },
+    { label: "Show or hide Mochi", accelerator: SHORTCUT, click: toggle },
     { label: "Open web dashboard", click: () => shell.openExternal(DASHBOARD_URL) },
     { type: "separator" },
-    { label: "Quit Pip", role: "quit" },
+    { label: "Quit Mochi", role: "quit" },
   ]);
   tray.setContextMenu(menu);
   tray.on("click", toggle); // Windows: left-click toggles; macOS opens the menu

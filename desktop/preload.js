@@ -1,7 +1,7 @@
-// The only bridge between Pip's windows and the main process. Renderers get window.pip and nothing else.
+// The only bridge between Mochi's windows and the main process. Renderers get window.mochi and nothing else.
 const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("pip", {
+contextBridge.exposeInMainWorld("mochi", {
   toggle: () => ipcRenderer.send("toggle"), // show/hide the chat panel
   show: () => ipcRenderer.send("show"),
   hide: () => ipcRenderer.send("hide"),
