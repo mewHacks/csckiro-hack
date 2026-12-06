@@ -10,6 +10,18 @@ npm run dev      # http://localhost:3000
 npm run check    # self-check for the recipient rule and tool suggestions
 ```
 
+## Desktop companion (Pip)
+
+Pip is a floating mascot that stays on your desktop. Click it, or press ⌘⇧Space (Ctrl+Shift+Space on Windows), to open the chat. On first launch, Pip asks about your workflow, suggests the tools you need, and asks who it may email. Drag Pip to move it. Right-click Pip, or use the tray icon, to open the web dashboard or quit.
+
+```bash
+cd desktop
+npm install
+npm start        # set TOOLPRINT_URL to point "Open web dashboard" somewhere other than localhost:3000
+```
+
+This build is UI only: Pip's replies are canned. Swap `agentReply()` in `desktop/src/panel.js` for the real agent.
+
 ## What's here
 
 | Path | What it does |

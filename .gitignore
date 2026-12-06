@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local tool state
 .omc/
+
+# desktop companion
+desktop/node_modules
