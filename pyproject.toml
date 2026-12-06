@@ -1,0 +1,20 @@
+[project]
+name = "toolprint"
+version = "0.1.0"
+description = "Hosted MCP gateway for a synthetic lab workspace"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "mcp>=1.26,<2",
+    "starlette",
+    "uvicorn",
+]
+
+[dependency-groups]
+desktop = [
+    "mcp-proxy>=0.15.2",
+]
+dev = ["pytest", "httpx"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
