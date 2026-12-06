@@ -7,9 +7,9 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from toolprint.dashboard import create_dashboard
-from toolprint.gateway import create_gateway
-from toolprint.mail import MailStore
+from mochi.dashboard import create_dashboard
+from mochi.gateway import create_gateway
+from mochi.mail import MailStore
 
 
 class DemoAccess:
@@ -44,18 +44,18 @@ class DemoAccess:
 
 
 def create_app() -> ASGIApp:
-    token = os.environ.get("TOOLPRINT_TOKEN")
+    token = os.environ.get("MOCHI_TOKEN")
     if not token or not token.strip():
-        raise RuntimeError("Set TOOLPRINT_TOKEN before starting the gateway.")
-    mail = MailStore(Path(os.getenv("TOOLPRINT_DB", ".demo/mail.sqlite3")))
-    gateway = create_gateway(mail, os.getenv("TOOLPRINT_PUBLIC_HOST"))
+        raise RuntimeError("Set MOCHI_TOKEN before starting the gateway.")
+    mail = MailStore(Path(os.getenv("MOCHI_DB", ".demo/mail.sqlite3")))
+    gateway = create_gateway(mail, os.getenv("MOCHI_PUBLIC_HOST"))
     app = gateway.streamable_http_app()
-    operator = os.getenv("TOOLPRINT_LECTURER_KEY")
-    if not operator and os.getenv("TOOLPRINT_LECTURER_KEY_FILE"):
-        operator = Path(os.environ["TOOLPRINT_LECTURER_KEY_FILE"]).read_text().strip()
+    operator = os.getenv("MOCHI_LECTURER_KEY")
+    if not operator and os.getenv("MOCHI_LECTURER_KEY_FILE"):
+        operator = Path(os.environ["MOCHI_LECTURER_KEY_FILE"]).read_text().strip()
     if operator:
         if operator == token:
             raise RuntimeError("Use separate agent and lecturer credentials.")
-        endpoint = os.getenv("TOOLPRINT_MCP_URL", "http://127.0.0.1:8000/mcp")
+        endpoint = os.getenv("MOCHI_MCP_URL", "http://127.0.0.1:8000/mcp")
         app.routes.append(Mount("/", create_dashboard(mail, gateway, endpoint, operator)))
     return DemoAccess(app, token, mail)

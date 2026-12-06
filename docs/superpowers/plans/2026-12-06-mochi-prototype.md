@@ -23,7 +23,7 @@ If several teammates are available, give one person the hosted integration, one 
 
 ## 1. Prove the hosted send
 
-**Files to create:** `pyproject.toml`, `Dockerfile`, `toolprint/app.py`, `toolprint/gateway.py`, `toolprint/mail.py`, `tests/test_gateway.py`.
+**Files to create:** `pyproject.toml`, `Dockerfile`, `mochi/app.py`, `mochi/gateway.py`, `mochi/mail.py`, `tests/test_gateway.py`.
 
 - [x] Expose `/healthz` and the authenticated `gmail_send` tool. Store baseline deliveries to the two synthetic mailboxes in SQLite. Seven gateway tests passed.
 - [x] Verify the public route using a temporary HTTPS tunnel to the Mac. The gateway, tunnel, and Mac must stay running during the demo.
@@ -32,7 +32,7 @@ If several teammates are available, give one person the hosted integration, one 
 
 ## 2. Make the three sources matter
 
-**Files:** `toolprint/lab.py`, `fixtures/friday-lab.json`, `toolprint/gateway.py`, and the existing MCP transport tests in `tests/test_gateway.py`.
+**Files:** `mochi/lab.py`, `fixtures/friday-lab.json`, `mochi/gateway.py`, and the existing MCP transport tests in `tests/test_gateway.py`.
 
 - [x] Expose three read tools alongside `gmail_send`. Give each source one piece of evidence the presenter can point to.
 
@@ -47,7 +47,7 @@ If several teammates are available, give one person the hosted integration, one 
 
 ## 3. Verify the rule against inbox records
 
-**Files:** `toolprint/policy.py`, `toolprint/verify.py`, and `tests/test_verification.py`. The gateway checks destinations before forwarding to the fake mail service.
+**Files:** `mochi/policy.py`, `mochi/verify.py`, and `tests/test_verification.py`. The gateway checks destinations before forwarding to the fake mail service.
 
 - [x] Enforce **TA inbox only** on every address across `to`, `cc`, and `bcc` before delivery. Require a nonempty `to` list and reject the entire send if any destination is disallowed. Keep the three reads available.
 - [x] Isolate each run's baseline and candidate inboxes with short-lived, scoped credentials. The agent credential selects the live workspace. The runner revokes its test credentials when finished.
@@ -62,7 +62,7 @@ If several teammates are available, give one person the hosted integration, one 
 
 ## 4. Put verify and publish on one screen
 
-**Files:** create `toolprint/dashboard.py`, `toolprint/templates/workspace.html`, `tests/test_publish.py`. Mount the dashboard in `toolprint/app.py`.
+**Files:** create `mochi/dashboard.py`, `mochi/templates/workspace.html`, `tests/test_publish.py`. Mount the dashboard in `mochi/app.py`.
 
 - [x] Show the selected Friday lab workspace, connection URL, three connectors and their tools. Display the approved mailbox next to **TA inbox only**. Give the lecturer **Verify rule** and **Publish tested rule** actions. Show the four evidence cells above, with the underlying inbox messages available for inspection.
 - [x] Keep lecturer controls separate from the agent credential. On publish, check the completed run belongs to this workspace and matches the exact proposed rule. Persist the published rule in one transaction. Verification alone leaves the live route on its current policy.

@@ -16,11 +16,11 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY --from=web /web/out ./out
-COPY toolprint ./toolprint
+COPY mochi ./mochi
 COPY fixtures/friday-lab.json ./fixtures/friday-lab.json
-RUN useradd --system toolprint && mkdir /data && chown toolprint /data
-USER toolprint
-ENV TOOLPRINT_DB=/data/mail.sqlite3
+RUN useradd --system mochi && mkdir /data && chown mochi /data
+USER mochi
+ENV MOCHI_DB=/data/mail.sqlite3
 VOLUME ["/data"]
 EXPOSE 8000
-CMD ["/app/.venv/bin/uvicorn", "toolprint.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/app/.venv/bin/uvicorn", "mochi.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

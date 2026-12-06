@@ -2,9 +2,9 @@ from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
-from toolprint.lab import register_lab_reads
-from toolprint.mail import MailStore
-from toolprint.policy import brief_digest, check_send
+from mochi.lab import register_lab_reads
+from mochi.mail import MailStore
+from mochi.policy import brief_digest, check_send
 
 
 class ProjectGateway(FastMCP):
@@ -28,7 +28,7 @@ def create_gateway(mail: MailStore, public_host: str | None) -> ProjectGateway:
     if public_host:
         hosts.append(public_host)
     server = ProjectGateway(
-        "Mochi Lab",
+        "Mochi",
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(

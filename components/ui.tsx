@@ -137,7 +137,7 @@ export function TokenNote() {
   return (
     <p className="rounded-lg border border-border bg-muted p-3 text-xs leading-5 text-muted-foreground">
       <span className="font-medium text-foreground">Credential:</span> the gateway&apos;s{" "}
-      <code className="font-mono">TOOLPRINT_TOKEN</code>, kept in <code className="font-mono">.demo/gateway.env</code> on the
+      <code className="font-mono">MOCHI_TOKEN</code>, kept in <code className="font-mono">.demo/gateway.env</code> on the
       gateway machine. It never appears on this page, and it only works on the gateway. Each upstream tool keeps its own
       authorisation.
     </p>

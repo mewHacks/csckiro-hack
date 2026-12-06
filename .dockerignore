@@ -1,8 +1,8 @@
 *
 !pyproject.toml
 !uv.lock
-!toolprint/
-!toolprint/*.py
+!mochi/
+!mochi/*.py
 !fixtures/
 !fixtures/friday-lab.json
 !package.json

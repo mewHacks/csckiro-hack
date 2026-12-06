@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
-from toolprint.policy import BASELINE, TA, TA_ONLY, TA_RULE, Scope
+from mochi.policy import BASELINE, TA, TA_ONLY, TA_RULE, Scope
 
 
 class MailStore:

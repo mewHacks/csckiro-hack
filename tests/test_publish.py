@@ -4,17 +4,17 @@ import sqlite3
 import httpx
 from starlette.testclient import TestClient
 
-from toolprint.app import create_app
-from toolprint.mail import MailStore
-from toolprint.verify import verify_brief
+from mochi.app import create_app
+from mochi.mail import MailStore
+from mochi.verify import verify_brief
 
 
 def test_dashboard_publication_and_persistence(tmp_path, monkeypatch):
     path = tmp_path / "demo.db"
-    monkeypatch.setenv("TOOLPRINT_DB", str(path))
-    monkeypatch.setenv("TOOLPRINT_TOKEN", "agent")
-    monkeypatch.setenv("TOOLPRINT_LECTURER_KEY", "lecturer-only")
-    monkeypatch.setenv("TOOLPRINT_MCP_URL", "http://localhost:8000/mcp")
+    monkeypatch.setenv("MOCHI_DB", str(path))
+    monkeypatch.setenv("MOCHI_TOKEN", "agent")
+    monkeypatch.setenv("MOCHI_LECTURER_KEY", "lecturer-only")
+    monkeypatch.setenv("MOCHI_MCP_URL", "http://localhost:8000/mcp")
     store = MailStore(path)
     store.deliver("live", "source", ["tas@lab.example"], "Friday readiness", "Update step 3.")
     app = create_app()

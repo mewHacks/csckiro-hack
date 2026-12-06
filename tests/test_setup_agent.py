@@ -4,7 +4,7 @@ from io import BytesIO
 import pytest
 from starlette.testclient import TestClient
 
-from toolprint.app import create_app
+from mochi.app import create_app
 
 HEADERS = {"Authorization": "Bearer agent", "Accept": "application/json, text/event-stream"}
 TA = "tas@lab.example"
@@ -13,9 +13,9 @@ CLASS = "class@lab.example"
 
 @pytest.fixture
 def setup_client(tmp_path, monkeypatch):
-    monkeypatch.setenv("TOOLPRINT_DB", str(tmp_path / "setup.db"))
-    monkeypatch.setenv("TOOLPRINT_TOKEN", "agent")
-    monkeypatch.setenv("TOOLPRINT_LECTURER_KEY", "lecturer")
+    monkeypatch.setenv("MOCHI_DB", str(tmp_path / "setup.db"))
+    monkeypatch.setenv("MOCHI_TOKEN", "agent")
+    monkeypatch.setenv("MOCHI_LECTURER_KEY", "lecturer")
     monkeypatch.setenv("MOCHI_SETUP_MODEL", "model-test")
     monkeypatch.setenv("MOCHI_SETUP_API_KEY", "model-secret")
     with TestClient(create_app(), base_url="http://localhost:8000") as client:
@@ -40,7 +40,7 @@ def send(client, to=TA, **kwargs):
 
 
 def model_reply(monkeypatch, result):
-    from toolprint import setup_agent
+    from mochi import setup_agent
 
     def respond(request, *, timeout):
         assert request.get_header("Authorization") == "Bearer model-secret"

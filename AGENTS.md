@@ -3,7 +3,7 @@
 ## Project Structure & Module Organization
 
 - Next.js routes live in `app/`, shared React components in `components/`, gateway client types and helpers in `lib/`, and mascot assets in `public/`.
-- `toolprint/` contains the Python MCP gateway, SQLite mail store, and lecturer APIs. See `tests/` for gateway tests, `fixtures/` for synthetic data, and `scripts/` for demo helpers.
+- `mochi/` contains the Python MCP gateway, SQLite mail store, and lecturer APIs. See `tests/` for gateway tests, `fixtures/` for synthetic data, and `scripts/` for demo helpers.
 
 ## Build, Test, and Development Commands
 

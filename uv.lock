@@ -861,7 +861,7 @@ wheels = [
 ]
 
 [[package]]
-name = "toolprint"
+name = "mochi"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

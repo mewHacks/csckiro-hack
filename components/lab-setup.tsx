@@ -91,18 +91,18 @@ function ClientSteps({ client, url }: { client: Client; url: string }) {
         </p>
         <CodeBlock
           label="Claude Desktop config"
-          code={`"mochi": {\n  "command": "/absolute/project/path/.venv/bin/python",\n  "args": ["/absolute/project/path/scripts/claude_desktop_bridge.py"],\n  "env": {"TOOLPRINT_MCP_URL": "${url}"}\n}`}
+          code={`"mochi": {\n  "command": "/absolute/project/path/.venv/bin/python",\n  "args": ["/absolute/project/path/scripts/mochi_desktop_bridge.py"],\n  "env": {"MOCHI_MCP_URL": "${url}"}\n}`}
         />
       </div>
     );
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>
-        With <code className="font-mono">TOOLPRINT_TOKEN</code> exported, start Codex:
+        With <code className="font-mono">MOCHI_TOKEN</code> exported, start Codex:
       </p>
       <CodeBlock
         label="Codex command"
-        code={`codex -c 'mcp_servers.mochi.url="${url}"' \\\n  -c 'mcp_servers.mochi.bearer_token_env_var="TOOLPRINT_TOKEN"'`}
+        code={`codex -c 'mcp_servers.mochi.url="${url}"' \\\n  -c 'mcp_servers.mochi.bearer_token_env_var="MOCHI_TOKEN"'`}
       />
     </div>
   );

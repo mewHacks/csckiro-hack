@@ -29,13 +29,15 @@ From the project directory, install the locked dependencies and set a dedicated 
 
 ```sh
 uv sync --frozen --python 3.11
-export TOOLPRINT_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export TOOLPRINT_LECTURER_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export TOOLPRINT_MCP_URL="http://127.0.0.1:18765/mcp"
-.venv/bin/uvicorn toolprint.app:create_app --factory --host 127.0.0.1 --port 18765
+export MOCHI_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export MOCHI_LECTURER_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export MOCHI_MCP_URL="http://127.0.0.1:18765/mcp"
+.venv/bin/uvicorn mochi.app:create_app --factory --host 127.0.0.1 --port 18765
 ```
 
-The public health route is `/healthz`. All MCP requests to `/mcp` require `Authorization: Bearer <demo secret>`. The default database is `.demo/mail.sqlite3`; set `TOOLPRINT_DB` to change it. The Dockerfile runs one worker on port 8000 and expects a persistent volume at `/data`. For deployment behind a proxy that preserves the public Host header, set `TOOLPRINT_PUBLIC_HOST` to the gateway hostname.
+The public health route is `/healthz`. All MCP requests to `/mcp` require `Authorization: Bearer <demo secret>`. The default database is `.demo/mail.sqlite3`; set `MOCHI_DB` to change it. The Dockerfile runs one worker on port 8000 and expects a persistent volume at `/data`. For deployment behind a proxy that preserves the public Host header, set `MOCHI_PUBLIC_HOST` to the gateway hostname.
+
+If you’re upgrading an existing demo, update the gateway and client settings to the `MOCHI_` names shown here before restarting. Reuse your existing credential values and SQLite path.
 
 ### Enable the setup agent
 
@@ -50,13 +52,13 @@ The **TA inbox only** preset can further restrict an approved workflow. Turning 
 ### Connect the demo agent
 
 1. For the temporary Mac-based setup, run `ngrok http http://127.0.0.1:18765 --host-header=localhost:18765 --inspect=false` in a second terminal. Keep the gateway, tunnel, and Mac running.
-2. For Claude Desktop on macOS, install the optional bridge with `uv sync --frozen --group desktop --python 3.11`. Put the gateway's matching `TOOLPRINT_TOKEN=value` in the git-ignored `.demo/gateway.env` (owner-read/write only). Add the following entry under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json`, substituting your project path and tunnel hostname, then relaunch Claude Desktop. The bridge forwards MCP traffic to the public endpoint. [Claude local MCP setup](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
+2. For Claude Desktop on macOS, install the optional bridge with `uv sync --frozen --group desktop --python 3.11`. Put the gateway's matching `MOCHI_TOKEN=value` in the git-ignored `.demo/gateway.env` (owner-read/write only). Add the following entry under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json`, substituting your project path and tunnel hostname, then relaunch Claude Desktop. The bridge forwards MCP traffic to the public endpoint. [Claude local MCP setup](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
 
    ```json
    "mochi": {
      "command": "/absolute/project/path/.venv/bin/python",
-     "args": ["/absolute/project/path/scripts/claude_desktop_bridge.py"],
-     "env": {"TOOLPRINT_MCP_URL": "https://YOUR-TUNNEL-HOST/mcp"}
+     "args": ["/absolute/project/path/scripts/mochi_desktop_bridge.py"],
+     "env": {"MOCHI_MCP_URL": "https://YOUR-TUNNEL-HOST/mcp"}
    }
    ```
 
@@ -64,7 +66,7 @@ The **TA inbox only** preset can further restrict an approved workflow. Turning 
 
    ```sh
    codex -c 'mcp_servers.mochi.url="https://YOUR-TUNNEL-HOST/mcp"' \
-     -c 'mcp_servers.mochi.bearer_token_env_var="TOOLPRINT_TOKEN"'
+     -c 'mcp_servers.mochi.bearer_token_env_var="MOCHI_TOKEN"'
    ```
 
 4. In the project directory, check the independently stored receipt, recipient, and message.
@@ -89,7 +91,7 @@ sqlite3 -readonly -header .demo/mail.sqlite3 \
 
 ### Lecturer dashboard
 
-Open [the lecturer console](http://localhost:18765/dashboard/) and enter the separate lecturer key. For the tunnel demo, configure `TOOLPRINT_MCP_URL` as the trusted public HTTPS endpoint before starting the gateway. The running Mac setup loads `.demo/gateway.env` with Uvicorn's `--env-file` flag and reads the lecturer key from the owner-only file specified by `TOOLPRINT_LECTURER_KEY_FILE`.
+Open [the lecturer console](http://localhost:18765/dashboard/) and enter the separate lecturer key. For the tunnel demo, configure `MOCHI_MCP_URL` as the trusted public HTTPS endpoint before starting the gateway. The running Mac setup loads `.demo/gateway.env` with Uvicorn's `--env-file` flag and reads the lecturer key from the owner-only file specified by `MOCHI_LECTURER_KEY_FILE`.
 
 1. Select the delivered readiness brief and click **Verify rule**. Use **Open inbox** in each cell to inspect the corresponding mailbox.
 2. Click **Publish and enable preset** after all four checks pass. The live gateway reads the persisted rule for subsequent agent calls.
@@ -102,7 +104,7 @@ For another rehearsal, **Start rehearsal project** creates empty live inboxes on
 On the gateway host, replay a delivered TA brief through the public endpoint. Use the receipt from the live inbox query above and the same database as the running gateway.
 
 ```sh
-.venv/bin/python -m toolprint.verify \
+.venv/bin/python -m mochi.verify \
   --endpoint https://YOUR-TUNNEL-HOST/mcp --receipt YOUR_TA_RECEIPT
 ```
 

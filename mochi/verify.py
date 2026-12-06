@@ -11,8 +11,8 @@ import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from toolprint.mail import MailStore
-from toolprint.policy import BASELINE, CLASS, TA, TA_ONLY, brief_digest
+from mochi.mail import MailStore
+from mochi.policy import BASELINE, CLASS, TA, TA_ONLY, brief_digest
 
 
 async def run_pair(endpoint, token, subject, body, transport):
@@ -107,9 +107,9 @@ async def verify_brief(store, endpoint: str, source_receipt: str, *, transport=N
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--endpoint", required=True, help="Trusted ToolPrint MCP endpoint")
+    parser.add_argument("--endpoint", required=True, help="Trusted Mochi MCP endpoint")
     parser.add_argument("--receipt", required=True, help="Receipt for the original TA delivery")
-    parser.add_argument("--db", default=os.getenv("TOOLPRINT_DB", ".demo/mail.sqlite3"))
+    parser.add_argument("--db", default=os.getenv("MOCHI_DB", ".demo/mail.sqlite3"))
     args = parser.parse_args()
     report = asyncio.run(verify_brief(MailStore(Path(args.db)), args.endpoint, args.receipt))
     print(json.dumps(report, indent=2))

@@ -12,9 +12,9 @@ from starlette.responses import JSONResponse, RedirectResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from toolprint.policy import BASELINE, CLASS, TA, TA_ONLY
-from toolprint.setup_agent import ModelError, model_settings, parse_messages, recommend
-from toolprint.verify import verify_brief
+from mochi.policy import BASELINE, CLASS, TA, TA_ONLY
+from mochi.setup_agent import ModelError, model_settings, parse_messages, recommend
+from mochi.verify import verify_brief
 
 
 def reply(data, status=200):

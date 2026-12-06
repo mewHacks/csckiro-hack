@@ -5,9 +5,9 @@ import sqlite3
 
 from starlette.testclient import TestClient
 
-from toolprint.app import create_app
-from toolprint.mail import MailStore
-from toolprint.verify import observe_pair, verify_brief
+from mochi.app import create_app
+from mochi.mail import MailStore
+from mochi.verify import observe_pair, verify_brief
 
 
 @pytest.fixture
@@ -20,8 +20,8 @@ def setup(tmp_path, monkeypatch):
                       PRIMARY KEY (receipt_id, recipient))""")
         db.execute("INSERT INTO deliveries(receipt_id, recipient, subject, body) VALUES (?,?,?,?)",
                    ("original", "tas@lab.example", "Readiness", "Keep this body exactly.\n"))
-    monkeypatch.setenv("TOOLPRINT_DB", str(path))
-    monkeypatch.setenv("TOOLPRINT_TOKEN", "live")
+    monkeypatch.setenv("MOCHI_DB", str(path))
+    monkeypatch.setenv("MOCHI_TOKEN", "live")
     return create_app(), MailStore(path)
 
 

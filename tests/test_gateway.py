@@ -7,11 +7,11 @@ from starlette.testclient import TestClient
 
 @pytest.fixture
 def gateway(tmp_path, monkeypatch):
-    from toolprint.app import create_app
+    from mochi.app import create_app
 
     db = tmp_path / "mail.sqlite3"
-    monkeypatch.setenv("TOOLPRINT_DB", str(db))
-    monkeypatch.setenv("TOOLPRINT_TOKEN", "fixture-secret")
+    monkeypatch.setenv("MOCHI_DB", str(db))
+    monkeypatch.setenv("MOCHI_TOKEN", "fixture-secret")
     with TestClient(create_app(), base_url="http://localhost:8000") as client:
         yield client, db
 
@@ -39,6 +39,12 @@ def send(client, **overrides):
 def test_discovery_and_delivery(gateway):
     client, db = gateway
     assert client.get("/healthz").status_code == 200
+    initialize = rpc(client, "initialize", {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    })
+    assert initialize.json()["result"]["serverInfo"]["name"] == "Mochi"
     listing = rpc(client, "tools/list", {}).json()["result"]["tools"]
     assert {tool["name"] for tool in listing} == {
         "gmail_send", "github_read_release", "drive_read_lab_materials", "gmail_read_ta_thread",

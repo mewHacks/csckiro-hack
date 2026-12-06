@@ -11,7 +11,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 
 async def smoke_send(endpoint: str):
-    headers = {"Authorization": "Bearer " + os.environ["TOOLPRINT_TOKEN"]}
+    headers = {"Authorization": "Bearer " + os.environ["MOCHI_TOKEN"]}
     async with httpx.AsyncClient(headers=headers, timeout=20) as http:
         async with streamable_http_client(endpoint, http_client=http) as (reader, writer, _):
             async with ClientSession(reader, writer) as client:
@@ -33,5 +33,5 @@ async def smoke_send(endpoint: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("endpoint", help="Trusted ToolPrint MCP URL")
+    parser.add_argument("endpoint", help="Trusted Mochi MCP URL")
     asyncio.run(smoke_send(parser.parse_args().endpoint))
