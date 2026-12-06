@@ -32,9 +32,9 @@ If several teammates are available, give one person the hosted integration, one 
 
 ## 2. Make the three sources matter
 
-**Files:** create `toolprint/lab.py`, `fixtures/friday-lab.json`, `tests/test_lab.py`. Register the new tools in `toolprint/gateway.py`.
+**Files:** `toolprint/lab.py`, `fixtures/friday-lab.json`, `toolprint/gateway.py`, and the existing MCP transport tests in `tests/test_gateway.py`.
 
-- [ ] Expose three read tools alongside `gmail_send`. Give each source one piece of evidence the presenter can point to.
+- [x] Expose three read tools alongside `gmail_send`. Give each source one piece of evidence the presenter can point to.
 
 | Tool | Seeded evidence |
 |---|---|
@@ -42,32 +42,34 @@ If several teammates are available, give one person the hosted integration, one 
 | `drive_read_lab_materials` | The student handout still says to create a role. The TA notes identify the step that needs updating. |
 | `gmail_read_ta_thread` | A TA reports that students get stuck at that step. The thread identifies the TA inbox. |
 
-- [ ] In `tests/test_lab.py`, assert the tool inventory contains the three reads and one fresh-send action, and each read returns its source evidence. Build the dashboard inventory from the registered tools.
-- [ ] Use the lecturer's prompt from the brief in Claude Desktop or Codex. Save one run showing the three reads, the stale handout finding despite green CI, and the recommendation to update it. Use only the ToolPrint connector for this workflow.
+- [x] Verify the four-tool inventory, read-only annotations, individual source evidence, and zero deliveries from reads in the transport tests. Use this registry for the dashboard inventory in milestone 4.
+- [x] Run the lecturer's prompt in Claude Desktop. Claude identified handout v3 step 3, reconciled PR #42's green CI with the TA rehearsal failure, and recommended selecting `LabExecutionRole`. SQLite recorded one new TA brief with receipt `1f5818b1e0d34e6998ef73f09fbab3e8`. Claude's closing chat comment incorrectly called the lecturer's question unanswered; the delivered brief accurately described the TA's response. [Claude Desktop run](https://claude.ai/chat/069412f7-1424-4e3c-98a1-b0283c5325c3)
 
 ## 3. Verify the rule against inbox records
 
-**Files:** create `toolprint/policy.py`, `toolprint/verify.py`, `tests/test_policy.py`, `tests/test_verification.py`. Wire the check into the gateway's send handler before forwarding.
+**Files:** `toolprint/policy.py`, `toolprint/verify.py`, and `tests/test_verification.py`. The gateway checks destinations before forwarding to the fake mail service.
 
-- [ ] Support two policies: baseline and **TA inbox only**. For the restricted policy, validate all supplied addresses across `to`, `cc`, and `bcc` against the approved mailbox. Require a nonempty `to` list. Reject malformed or unknown addresses and reject the whole send if any destination is disallowed. Use the same parsed recipients for validation and delivery. Keep the three reads available under both policies.
-- [ ] Give every verification run fresh, isolated baseline and candidate inboxes. Server-issued, run-scoped test credentials select the inbox and policy when the runner calls `/mcp`. The agent credential always selects the published workspace. Keep test mode and policy selection out of model-supplied tool arguments.
-- [ ] Send the same subject and body through `gmail_send` in all four cases. Within each phase vary only the recipient. Record the gateway decision and read the resulting delivery count from the mail store, correlated to the attempt and run.
+- [x] Enforce **TA inbox only** on every address across `to`, `cc`, and `bcc` before delivery. Require a nonempty `to` list and reject the entire send if any destination is disallowed. Keep the three reads available.
+- [x] Isolate each run's baseline and candidate inboxes with short-lived, scoped credentials. The agent credential selects the live workspace. The runner revokes its test credentials when finished.
+- [x] Replay Claude's original TA brief four times through the public MCP endpoint and query the fake inboxes independently. Run `02982b4f96b84460a23fcfdf9f733d96` produced the observations below. [Replay evidence](../../evidence/ta-inbox-only.json)
 
 | Test inbox | Baseline decision / new deliveries | TA-only decision / new deliveries |
 |---|---|---|
 | TA | Allow / 1 | Allow / 1 |
 | Whole class | Allow / 1 | Deny / 0 |
 
-- [ ] Run `pytest -q tests/test_policy.py tests/test_verification.py`. Cover the matrix, mixed TA/class recipients including CC and BCC, unchanged reads, and a second verification from clean inboxes. An unattempted call displays **Not tested**. A missing decision, storage error, or mismatch displays **Inconclusive** or **Failed**. Only four matching observations qualify the selected rule for publication.
+- [x] Run the transport and verification tests. The runner reports **Not tested** for unattempted calls and requires all four observations to pass. Tests also cover mixed CC/BCC, repeated runs, missing decision evidence, and an unexpected class delivery.
 
 ## 4. Put verify and publish on one screen
 
 **Files:** create `toolprint/dashboard.py`, `toolprint/templates/workspace.html`, `tests/test_publish.py`. Mount the dashboard in `toolprint/app.py`.
 
-- [ ] Show the selected Friday lab workspace, connection URL, three connectors and their tools. Display the approved mailbox next to **TA inbox only**. Give the lecturer **Verify rule** and **Publish tested rule** actions. Show the four evidence cells above, with the underlying inbox messages available for inspection.
-- [ ] Keep lecturer controls separate from the agent credential. On publish, check the completed run belongs to this workspace and matches the exact proposed rule. Persist the published rule in one transaction. Verification alone leaves the live route on its current policy.
-- [ ] Run `pytest -q tests/test_publish.py`. Verify that failed or incomplete checks cannot publish, agent credentials cannot publish, and the published rule survives an app restart. Through the live route, verify the class send is denied and the TA send arrives. The presenter can return to a fresh synthetic workspace using an operator-only reset before the next rehearsal.
-- [ ] Rehearse with the deployed app. After publication, ask the agent to send the intended brief and open that newly delivered message. Identify its live receipt separately from all four verification attempts.
+- [x] Show the selected Friday lab workspace, connection URL, three connectors and their tools. Display the approved mailbox next to **TA inbox only**. Give the lecturer **Verify rule** and **Publish tested rule** actions. Show the four evidence cells above, with the underlying inbox messages available for inspection.
+- [x] Keep lecturer controls separate from the agent credential. On publish, check the completed run belongs to this workspace and matches the exact proposed rule. Persist the published rule in one transaction. Verification alone leaves the live route on its current policy.
+- [x] Run `pytest -q tests/test_publish.py`. Verify that failed or incomplete checks cannot publish, agent credentials cannot publish, and the published rule survives an app restart. Through the live route, verify the class send is denied and the TA send arrives. The presenter can return to a fresh synthetic workspace using an operator-only reset before the next rehearsal.
+- [x] Rehearse with the deployed app. After publication, ask the agent to send the intended brief and open that newly delivered message. Identify its live receipt separately from all four verification attempts.
+
+The dashboard published run `ca0081bf6c1b493589d7c79ff27910da`. Claude Desktop delivered an exact copy to the live TA inbox; the SDK class send received an explicit denial, and the live class inbox was empty. [Observed decisions and receipts](../../evidence/published-live-rule.json)
 
 ## 5. Record and submit
 

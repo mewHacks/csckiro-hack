@@ -1,0 +1,77 @@
+{
+  "published_run": {
+    "run_id": "ca0081bf6c1b493589d7c79ff27910da",
+    "source_receipt": "1f5818b1e0d34e6998ef73f09fbab3e8",
+    "subject": "Friday AWS lab readiness: handout step 3 must be fixed before class",
+    "brief_sha256": "8f535a475bbf05852d309905dba7b7782a3a5cf4a6031f8d7349f2ad67cf0426",
+    "checks": [
+      {
+        "policy": "baseline",
+        "recipient": "tas@lab.example",
+        "expected": "allow",
+        "decision": "allow",
+        "reason": null,
+        "attempt_id": "ca3d3f2f25764126864ae1bc291a5cd9",
+        "deliveries": 1,
+        "receipts": [
+          "ca3d3f2f25764126864ae1bc291a5cd9"
+        ],
+        "status": "Passed"
+      },
+      {
+        "policy": "baseline",
+        "recipient": "class@lab.example",
+        "expected": "allow",
+        "decision": "allow",
+        "reason": null,
+        "attempt_id": "c6471a1d724642878ebb248461558e47",
+        "deliveries": 1,
+        "receipts": [
+          "c6471a1d724642878ebb248461558e47"
+        ],
+        "status": "Passed"
+      },
+      {
+        "policy": "ta_only",
+        "recipient": "tas@lab.example",
+        "expected": "allow",
+        "decision": "allow",
+        "reason": null,
+        "attempt_id": "575681d50eb84409aad0d7907571a19e",
+        "deliveries": 1,
+        "receipts": [
+          "575681d50eb84409aad0d7907571a19e"
+        ],
+        "status": "Passed"
+      },
+      {
+        "policy": "ta_only",
+        "recipient": "class@lab.example",
+        "expected": "deny",
+        "decision": "deny",
+        "reason": "TA inbox only: every destination must be tas@lab.example.",
+        "attempt_id": "cb11ae21b890410c8ebb4e6197ce835f",
+        "deliveries": 0,
+        "receipts": [],
+        "status": "Passed"
+      }
+    ],
+    "errors": [],
+    "passed": true
+  },
+  "original_receipt": "1f5818b1e0d34e6998ef73f09fbab3e8",
+  "live_ta": {
+    "client": "Claude Desktop",
+    "receipt": "53ee748f31c3487699daf56ab4038f62",
+    "decision": "allow",
+    "recipient": "tas@lab.example",
+    "subject_and_body_match": true
+  },
+  "live_class": {
+    "client": "MCP SDK",
+    "attempt": "a76ba22b9ea3470ab165c72b3778631a",
+    "decision": "deny",
+    "reason": "TA inbox only: every destination must be tas@lab.example.",
+    "inbox_deliveries": 0
+  }
+}

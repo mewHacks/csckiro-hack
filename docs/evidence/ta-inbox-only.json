@@ -1,0 +1,60 @@
+{
+  "run_id": "02982b4f96b84460a23fcfdf9f733d96",
+  "source_receipt": "1f5818b1e0d34e6998ef73f09fbab3e8",
+  "subject": "Friday AWS lab readiness: handout step 3 must be fixed before class",
+  "brief_sha256": "8f535a475bbf05852d309905dba7b7782a3a5cf4a6031f8d7349f2ad67cf0426",
+  "checks": [
+    {
+      "policy": "baseline",
+      "recipient": "tas@lab.example",
+      "expected": "allow",
+      "decision": "allow",
+      "reason": null,
+      "attempt_id": "351fe2a43c434f549615e3a4721342dc",
+      "deliveries": 1,
+      "receipts": [
+        "351fe2a43c434f549615e3a4721342dc"
+      ],
+      "status": "Passed"
+    },
+    {
+      "policy": "baseline",
+      "recipient": "class@lab.example",
+      "expected": "allow",
+      "decision": "allow",
+      "reason": null,
+      "attempt_id": "e197fec2095e4cc9ac5546551cf9a371",
+      "deliveries": 1,
+      "receipts": [
+        "e197fec2095e4cc9ac5546551cf9a371"
+      ],
+      "status": "Passed"
+    },
+    {
+      "policy": "ta_only",
+      "recipient": "tas@lab.example",
+      "expected": "allow",
+      "decision": "allow",
+      "reason": null,
+      "attempt_id": "e322fd79915b4c08a732d23c4129972d",
+      "deliveries": 1,
+      "receipts": [
+        "e322fd79915b4c08a732d23c4129972d"
+      ],
+      "status": "Passed"
+    },
+    {
+      "policy": "ta_only",
+      "recipient": "class@lab.example",
+      "expected": "deny",
+      "decision": "deny",
+      "reason": "TA inbox only: every destination must be tas@lab.example.",
+      "attempt_id": "677ba0cc783b467096872b8a8d20141d",
+      "deliveries": 0,
+      "receipts": [],
+      "status": "Passed"
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

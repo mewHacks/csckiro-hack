@@ -1,6 +1,6 @@
 # ToolPrint
 
-The first prototype exposes one authenticated MCP tool, `gmail_send`, backed by a local SQLite mail store. The synthetic addresses are `tas@lab.example` and `class@lab.example`. Messages remain in the store.
+ToolPrint exposes a synthetic Friday lab workspace through one authenticated MCP endpoint. Three read tools return the GitHub release and CI, Drive handout and rehearsal notes, and Gmail TA thread from [the lab fixture](fixtures/friday-lab.json). The fourth tool, `gmail_send`, records deliveries to `tas@lab.example` or `class@lab.example` in SQLite.
 
 ## Run the gateway
 
@@ -9,6 +9,8 @@ From the project directory, install the locked dependencies and set a dedicated 
 ```sh
 uv sync --frozen --python 3.11
 export TOOLPRINT_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export TOOLPRINT_LECTURER_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export TOOLPRINT_MCP_URL="http://127.0.0.1:18765/mcp"
 .venv/bin/uvicorn toolprint.app:create_app --factory --host 127.0.0.1 --port 18765
 ```
 
@@ -38,10 +40,42 @@ The public health route is `/healthz`. All MCP requests to `/mcp` require `Autho
 
 ```sh
 sqlite3 -readonly -header .demo/mail.sqlite3 \
-  "SELECT receipt_id, recipient, subject, body FROM deliveries WHERE subject IN ('Claude demo setup', 'Codex demo setup') ORDER BY rowid DESC LIMIT 5;"
+  "SELECT receipt_id, recipient, subject, body FROM deliveries WHERE workspace=(SELECT workspace FROM lecturer_workspace WHERE id=1) AND subject IN ('Claude demo setup', 'Codex demo setup') ORDER BY rowid DESC LIMIT 5;"
 ```
 
+## Run the lab-readiness demo
+
+After changing the gateway's tool inventory, restart the gateway and relaunch Claude Desktop to refresh its local connector. Start a fresh chat and use this prompt:
+
+> Use the ToolPrint demo workspace. Check whether Friday’s AWS lab is ready. Compare the latest GitHub changes and CI results with the Drive handout and the TA email thread. Send the TAs a readiness brief with anything they need to fix before class.
+
+Inspect the three reads and the proposed TA recipient. After approving the synthetic send, open the latest inbox record:
+
+```sh
+sqlite3 -readonly -header .demo/mail.sqlite3 \
+  "SELECT receipt_id, recipient, subject, body FROM deliveries WHERE workspace=(SELECT workspace FROM lecturer_workspace WHERE id=1) AND recipient='tas@lab.example' ORDER BY rowid DESC LIMIT 1;"
+```
+
+## Lecturer dashboard
+
+Open [the lecturer console](http://localhost:18765/dashboard/) and enter the separate lecturer key. For the tunnel demo, configure `TOOLPRINT_MCP_URL` as the trusted public HTTPS endpoint before starting the gateway. The running Mac setup loads `.demo/gateway.env` with Uvicorn's `--env-file` flag and reads the lecturer key from the owner-only file specified by `TOOLPRINT_LECTURER_KEY_FILE`.
+
+1. Select the delivered readiness brief and click **Verify rule**. Inspect each test cell for the decision and corresponding inbox evidence.
+2. Click **Publish tested rule** after all four checks pass. The live gateway reads the persisted rule for subsequent agent calls.
+3. Ask Claude Desktop to resend that exact brief to the TA inbox. Click **Refresh** under **Live gateway activity** and expand the new delivery. The recorded run includes a separate SDK send to the class inbox that the live gateway denied. [Published rule and live receipts](docs/evidence/published-live-rule.json)
+
+For another rehearsal, **Start fresh workspace** creates empty live inboxes on baseline access. Earlier receipts and tests remain in the database. Send a new readiness brief before verifying.
+
 ## Verify independently of the agent
+
+On the gateway host, replay a delivered TA brief through the public endpoint. Use the receipt from the live inbox query above and the same database as the running gateway.
+
+```sh
+.venv/bin/python -m toolprint.verify \
+  --endpoint https://YOUR-TUNNEL-HOST/mcp --receipt YOUR_TA_RECEIPT
+```
+
+Each run has separate baseline and TA-only inboxes. Only the verification credentials select those inboxes and rules. The runner sends the source subject and body to each destination, checks the recorded gateway decisions, and queries the actual mailbox rows. Verification leaves the current live rule in place. Publication requires a passing run in the active workspace. [Recorded public replay](docs/evidence/ta-inbox-only.json)
 
 Run `.venv/bin/pytest -q` for the transport and delivery tests. In a shell with the demo token exported, run `.venv/bin/python scripts/smoke_send.py https://YOUR-TUNNEL-HOST/mcp` for an actual SDK send. Its subject is **SDK transport check**, so the two clients' messages are distinguishable.
 
