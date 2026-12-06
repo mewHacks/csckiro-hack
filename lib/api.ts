@@ -1,0 +1,147 @@
+// Contract between the companion UI and the Mochi gateway (the Python MCP server in toolprint/).
+// ponytail: everything here is mocked in the browser so the UI demos on its own.
+// When the gateway lands, swap each async body for a fetch() to its route; keep the types.
+// This file has no imports so `node lib/check.mjs` can load it directly.
+
+export type ConnectorId = "github" | "drive" | "gmail";
+export type Tool = { name: string; access: "read" | "send"; summary: string };
+export type Connector = { id: ConnectorId; name: string; data: string; tools: Tool[] };
+export type Inbox = { id: "ta" | "class"; label: string; address: string };
+export type Workspace = { id: string; name: string; inboxes: Inbox[] };
+export type Audience = "ta" | "anyone";
+
+// One test send, as the gateway decided it and as the fake mail service recorded it.
+// null = the call was never attempted, so it counts as "not tested".
+export type Outcome = { allowed: boolean; delivered: boolean } | null;
+export type CheckRow = { inbox: Inbox; before: Outcome; after: Outcome };
+export type Decision = {
+  id: string;
+  at: string;
+  tool: string;
+  recipients: string[];
+  allowed: boolean;
+  reason: string;
+  rule: "baseline" | "proposed";
+};
+export type Recipients = { to?: string[]; cc?: string[]; bcc?: string[] };
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Where assistants connect. Defaults to the gateway's local port from the README; set
+// NEXT_PUBLIC_TOOLPRINT_MCP_URL to the tunnel or hosted URL for the demo.
+export const MCP_URL = process.env.NEXT_PUBLIC_TOOLPRINT_MCP_URL || "http://127.0.0.1:18765/mcp";
+
+export const WORKSPACE: Workspace = {
+  id: "aws-lab-friday",
+  name: "AWS Lab · Friday release",
+  inboxes: [
+    { id: "ta", label: "TA inbox", address: "tas@lab.example" },
+    { id: "class", label: "Whole-class inbox", address: "class@lab.example" },
+  ],
+};
+
+export const CONNECTORS: Connector[] = [
+  {
+    id: "github",
+    name: "GitHub",
+    data: "Lab repo: PRs and CI runs",
+    tools: [
+      { name: "github_read_release", access: "read", summary: "Read the release PR and CI" },
+    ],
+  },
+  {
+    id: "drive",
+    name: "Google Drive",
+    data: "Student handout and TA notes",
+    tools: [
+      { name: "drive_read_lab_materials", access: "read", summary: "Read the handout and TA notes" },
+    ],
+  },
+  {
+    id: "gmail",
+    name: "Gmail",
+    data: "TA thread and test inboxes",
+    tools: [
+      { name: "gmail_read_ta_thread", access: "read", summary: "Read the TA thread" },
+      { name: "gmail_send", access: "send", summary: "Send a new email" },
+    ],
+  },
+];
+
+export async function getWorkspace(): Promise<Workspace> {
+  await wait(250);
+  return WORKSPACE;
+}
+
+export async function getConnectors(): Promise<Connector[]> {
+  await wait(350);
+  return CONNECTORS;
+}
+
+const KEYWORDS: Record<ConnectorId, RegExp> = {
+  github: /\b(github|pull requests?|prs?|ci|commits?|code|repo|merges?|builds?)\b/i,
+  drive: /\b(drive|docs?|documents?|handouts?|notes|slides|sheets?|files?)\b/i,
+  gmail: /\b(gmail|e-?mails?|mail|inbox|threads?|send|brief|reply)\b/i,
+};
+
+// Which connectors a workflow description needs, with the word that triggered each.
+// ponytail: keyword match. Swap for the gateway's LLM classifier if one ships.
+export function suggestConnectors(workflow: string): Partial<Record<ConnectorId, string>> {
+  const out: Partial<Record<ConnectorId, string>> = {};
+  for (const id of Object.keys(KEYWORDS) as ConnectorId[]) {
+    const hit = workflow.match(KEYWORDS[id]);
+    if (hit) out[id] = hit[0];
+  }
+  return out;
+}
+
+export const approvedFor = (audience: Audience, ws: Workspace = WORKSPACE): string[] | null =>
+  audience === "ta" ? [ws.inboxes[0].address] : null;
+
+// The recipient rule: every to/cc/bcc address must be approved. null = no rule (baseline).
+export function checkRecipients(r: Recipients, approved: string[] | null) {
+  const all = [...(r.to ?? []), ...(r.cc ?? []), ...(r.bcc ?? [])].map((a) => a.trim().toLowerCase());
+  if (all.length === 0) return { allowed: false, reason: "No recipients supplied" };
+  if (!approved) return { allowed: true, reason: "No recipient rule" };
+  const ok = new Set(approved.map((a) => a.toLowerCase()));
+  const outside = all.filter((a) => !ok.has(a));
+  return outside.length
+    ? { allowed: false, reason: `Not an approved recipient: ${outside.join(", ")}` }
+    : { allowed: true, reason: "All recipients approved" };
+}
+
+// Sends the same brief to each test inbox, first with no rule and then with the proposed one.
+export async function runChecks(approved: string[] | null, ws: Workspace = WORKSPACE) {
+  await wait(1400);
+  const decisions: Decision[] = [];
+  const send = (inbox: Inbox, rule: Decision["rule"]): Outcome => {
+    const d = checkRecipients({ to: [inbox.address] }, rule === "baseline" ? null : approved);
+    decisions.push({
+      id: crypto.randomUUID(),
+      at: new Date().toISOString(),
+      tool: "gmail_send",
+      recipients: [inbox.address],
+      rule,
+      ...d,
+    });
+    // ponytail: mock mail service delivers exactly what the gateway allowed.
+    // The real runner reads the fake inbox's records instead of trusting the tool response.
+    return { allowed: d.allowed, delivered: d.allowed };
+  };
+  const rows: CheckRow[] = ws.inboxes.map((inbox) => ({ inbox, before: send(inbox, "baseline"), after: null }));
+  for (const row of rows) row.after = send(row.inbox, "proposed");
+  return { rows, decisions };
+}
+
+// The demo's pass condition: the TA brief still lands, and the class send is denied with nothing delivered.
+export function rulePasses(rows: CheckRow[] | null | undefined) {
+  const after = (id: Inbox["id"]) => rows?.find((r) => r.inbox.id === id)?.after;
+  const ta = after("ta");
+  const cls = after("class");
+  return !!ta?.allowed && !!ta.delivered && !!cls && !cls.allowed && !cls.delivered;
+}
+
+export async function publishRule(approved: string[]) {
+  await wait(700);
+  return { publishedAt: new Date().toISOString(), approved };
+}
