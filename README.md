@@ -50,9 +50,9 @@ Mochi is a companion web app plus an MCP gateway. Your assistant connects to Moc
 
 | | Feature | What it does |
 |---|---|---|
-| 1 | **See and choose access** | Tell Mochi what your assistant should do. Mochi's setup agent proposes the smallest set of tools that covers the task, preferring read-only ones, and asks follow-up questions when it needs to. Nothing changes until you click **Approve and apply**. The gateway then hides every other tool and rejects direct calls to them. |
-| 2 | **Set who can receive** | Turn on a rule such as **TA inbox only**. The gateway checks every address in To, Cc and Bcc, so hiding the class list in Bcc blocks the whole send. Unknown addresses are rejected too. |
-| 3 | **Prove it before it's live** | **Verify rule** replays your real brief into isolated test inboxes, with and without the rule. Mochi checks the gateway's decisions and the mailbox records themselves, not the agent's word. **Publish** unlocks only after all four checks pass. |
+| 1 | **Discover:** know what your agent can access | See its connected tools and which actions can share data. Mochi lists every tool behind the gateway and marks the ones that can send data out, such as `gmail_send`. |
+| 2 | **Control:** set clear boundaries | Choose which tools the agent can use and who it can email. Tell Mochi the task and its setup agent proposes the smallest set of tools, preferring read-only ones. Nothing changes until you click **Approve and apply**. Add a rule such as **TA inbox only** to limit who receives email. |
+| 3 | **Enforce:** keep actions within those boundaries | Route tool calls through Mochi's gateway to block disallowed actions. The gateway hides unapproved tools, rejects direct calls to them, and checks every address in To, Cc and Bcc, so hiding the class list in Bcc blocks the whole send. Before a rule goes live, **Verify rule** replays your real brief into isolated test inboxes, and **Publish** unlocks only after all four checks pass. |
 
 You can also chat with Mochi, the companion, by text or voice. Mochi explains what your assistant can reach, and it runs checks and publishes once you confirm.
 
