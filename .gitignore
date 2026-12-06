@@ -43,6 +43,9 @@ next-env.d.ts
 # local tool state
 .omc/
 
+# local demo script
+/demo-script.md
+
 # python gateway
 .venv/
 __pycache__/
