@@ -43,9 +43,6 @@ next-env.d.ts
 # local tool state
 .omc/
 
-# desktop companion
-desktop/node_modules
-
 # python gateway
 .venv/
 __pycache__/
