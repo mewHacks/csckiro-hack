@@ -6,10 +6,15 @@ from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "friday-lab.json"
+
+
+def github_repository() -> str:
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))["github"]["repository"]
+
 
 def register_lab_reads(server: FastMCP) -> None:
-    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "friday-lab.json"
-    lab = json.loads(fixture.read_text(encoding="utf-8"))
+    lab = json.loads(FIXTURE.read_text(encoding="utf-8"))
     read_only = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 
     @server.tool(annotations=read_only)

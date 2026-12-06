@@ -34,6 +34,8 @@ Open **http://localhost:18765** and sign in with the lecturer key.
 
 **Optional, so Mochi can propose tools from a chat:** before starting, set `MOCHI_SETUP_MODEL` (any Chat Completions model with JSON mode) and `OPENAI_API_KEY` (or `MOCHI_SETUP_API_KEY`). For another OpenAI-compatible service, also set `MOCHI_SETUP_API_BASE`.
 
+In **Presets → New preset with Mochi**, type or dictate a preset name, the tools it needs, and any restrictions. Review the transcript and the proposed permission cards before activating the preset. The browser handles dictation and reads replies aloud for dictated requests.
+
 ### 3. Connect your AI assistant
 
 **Claude Desktop**
@@ -129,7 +131,7 @@ Your assistant connects to Mochi's gateway instead of straight to its tools, so 
 | Gateway | Python 3.11, MCP Python SDK (FastMCP, streamable HTTP), Starlette, Uvicorn, SQLite |
 | Setup agent | Any OpenAI-compatible model with JSON mode. It only recommends; a human click applies. |
 | Assistants | Claude Desktop (through `mcp-proxy`) and Codex |
-| Deploy and test | Docker, ngrok, pytest (19 passing), Node self-check |
+| Deploy and test | Docker, ngrok, pytest, Node self-check |
 
 ## System architecture
 

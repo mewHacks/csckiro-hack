@@ -19,12 +19,12 @@ export function LabSetup({
   const [client, setClient] = useState<Client>("desktop");
   const [workflow, setWorkflow] = useState(prompt);
   return (
-    <details open={!hasBrief} className="rounded-xl border border-border bg-card p-5">
+    <details open={!hasBrief} className="min-w-0 rounded-xl border border-border bg-card p-5">
       <summary className="cursor-pointer text-lg font-semibold">Set up the Friday lab</summary>
-      <div className="mt-4 grid gap-4">
-        <details className="rounded-lg bg-muted p-3">
+      <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+        <details className="min-w-0 rounded-lg bg-muted p-3">
           <summary className="cursor-pointer font-medium">Connect your assistant</summary>
-          <div className="mt-3 grid gap-3">
+          <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
             <CopyField label="MCP server URL" value={endpoint} />
             <TokenNote />
             <label>

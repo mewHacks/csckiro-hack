@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarDays, Check, ClipboardList, Copy, FileText, GitPullRequest, Mail, MessageSquare, RotateCcw } from "lucide-react";
+import { Check, Copy, RotateCcw } from "lucide-react";
 import type { ConnectorId, Tool } from "@/lib/api";
 
 const base =
@@ -21,19 +21,20 @@ export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function Card({ className = "", ...props }: React.HTMLAttributes<HTMLElement>) {
-  return <section className={`rounded-xl border border-border bg-card p-5 ${className}`} {...props} />;
+  return <section className={`min-w-0 rounded-xl border border-border bg-card p-5 ${className}`} {...props} />;
 }
 
-const ICONS = {
-  github: GitPullRequest, drive: FileText, gmail: Mail,
-  slack: MessageSquare, calendar: CalendarDays, jira: ClipboardList,
-} as const;
+function GitHubIcon({ className }: { className?: string }) {
+  return <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+  </svg>;
+}
 
 export function ConnectorIcon({ id }: { id: ConnectorId }) {
-  const Icon = ICONS[id];
   return (
-    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-      <Icon className="size-4" aria-hidden />
+    <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${id === "github" ? "bg-foreground text-background" : "border border-border bg-white"}`}>
+      {id === "github" ? <GitHubIcon className="size-4" /> :
+        <Image src={`/connectors/${id}.svg`} alt="" width={20} height={20} unoptimized className="size-5 object-contain" />}
     </span>
   );
 }
@@ -100,8 +101,8 @@ function CopyButton({ label, state, onClick }: { label: string; state: ReturnTyp
 export function CodeBlock({ label, code }: { label: string; code: string }) {
   const [state, copy] = useCopy(code);
   return (
-    <div className="flex items-start gap-2">
-      <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-border bg-muted p-3 font-mono text-xs leading-5">
+    <div className="flex min-w-0 items-start gap-2">
+      <pre className="min-w-0 flex-1 rounded-lg border border-border bg-muted p-3 font-mono text-xs leading-5 whitespace-pre-wrap wrap-anywhere">
         <code>{code}</code>
       </pre>
       <CopyButton label={label} state={state} onClick={copy} />

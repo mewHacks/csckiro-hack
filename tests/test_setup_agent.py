@@ -158,3 +158,61 @@ def test_missing_model_preserves_defaults(setup_client, monkeypatch):
     assert client.get("/api/workspace").json()["setup_model_ready"] is False
     assert recommend(client, form).status_code == 503
     assert len(inventory(client)) == 7
+
+
+def test_new_named_preset_activates_only_after_review(setup_client, monkeypatch):
+    client, form = setup_client
+    tools = ["github_read_release", "gmail_send"]
+    model_reply(monkeypatch, {
+        "kind": "proposal", "message": "Read lab CI and send only to the TAs.",
+        "tools": tools, "recipients": [TA], "preset_name": "Lab release",
+    })
+    proposal = recommend(client, {**form, "intent": "new-preset"},
+                         "Create a preset called Lab release. Read GitHub and send only to the TAs.").json()["proposal"]
+    assert client.get("/api/workspace").json()["workspace"] == form["workspace"]
+
+    assert client.post("/dashboard/setup-approve", data={**form, "approval": proposal["approval"]}).is_success
+    current = client.get("/api/workspace").json()
+    assert current["name"] == "Lab release"
+    assert current["workspace"] != form["workspace"]
+    assert len(current["projects"]) == 2
+    assert inventory(client) == set(tools)
+    release = rpc(client, "tools/call", name="github_read_release")
+    assert json.loads(release["content"][0]["text"])["repository"] == current["github_repository"]
+    assert send(client, CLASS)["isError"]
+    assert not send(client, TA)["isError"]
+
+    duplicate = recommend(client, {**form, "workspace": current["workspace"]}).json()["proposal"]
+    assert client.post("/dashboard/setup-approve", data={
+        **form, "workspace": current["workspace"], "approval": duplicate["approval"],
+    }).status_code == 409
+    assert client.get("/api/workspace").json()["workspace"] == current["workspace"]
+
+
+def test_new_preset_mode_requests_a_name_without_changing_current_access(setup_client, monkeypatch):
+    client, form = setup_client
+    model_reply(monkeypatch, {
+        "kind": "proposal", "message": "Use Calendar and Slack.",
+        "tools": ["calendar_read_lab_schedule", "slack_read_lab_channel"], "recipients": [],
+    })
+    response = recommend(client, {**form, "intent": "new-preset"}, "Check Calendar and Slack.")
+    assert response.is_success
+    assert "name" in response.json()["message"]
+    assert "proposal" not in response.json()
+    assert "gmail_send" in inventory(client)
+
+
+def test_provider_auth_error_does_not_expose_key(setup_client, monkeypatch):
+    from urllib.error import HTTPError
+    from mochi import setup_agent
+
+    client, form = setup_client
+
+    def rejected(request, *, timeout):
+        raise HTTPError(request.full_url, 401, "model-secret", {}, None)
+
+    monkeypatch.setattr(setup_agent, "urlopen", rejected)
+    response = recommend(client, form)
+    assert response.status_code == 502
+    assert "rejected" in response.json()["error"]
+    assert "model-secret" not in response.text
