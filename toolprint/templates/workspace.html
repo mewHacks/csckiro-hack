@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% macro identity() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="workspace" value="{{ state.workspace }}">{% endmacro %}
+{% block main %}
+<main class="shell">
+<div class="hero"><div><span class="context"><i></i>Synthetic workspace</span><h1>Friday AWS lab</h1>
+<p>Verify who can receive the lab-readiness brief.</p></div>
+<div class="policy"><span class="label">Live policy</span><strong>{{ 'TA inbox only' if state.policy == 'ta_only' else 'Baseline access' }}</strong></div></div>
+<div class="layout"><div class="primary">
+<section class="card"><h2>Recipient rule</h2><form method="post" action="/dashboard/verify">{{ identity() }}
+<div class="choice"><input type="radio" name="recipient" id="ta" value="{{ ta }}" checked><label for="ta"><b>TA inbox only</b><code>{{ ta }}</code></label></div>
+<p>Allow a send only when every To, CC, and BCC address is the TA inbox. All three source reads stay available.</p>
+<label for="receipt">Readiness brief</label><div class="runline"><select id="receipt" name="receipt" required>
+{% for b in briefs %}<option value="{{ b.receipt_id }}" {% if report and b.receipt_id == report.source_receipt %}selected{% endif %}>{{ b.subject }} · {{ b.receipt_id[:8] }}</option>{% else %}<option value="">Send a brief to the live TA inbox first</option>{% endfor %}
+</select><button {% if not briefs %}disabled{% endif %}>Verify rule</button></div></form></section>
+<section class="card" id="evidence"><div class="head"><h2>Verification results</h2>
+{% if report %}<span class="pill {{ 'ok' if report.passed else 'warn' }}">{{ '4 checks passed' if report.passed else 'Review results' }}</span>{% endif %}</div>
+{% if report %}<p>{{ report.subject }}</p>
+<table><thead><tr><th>Test inbox</th><th>Before · Baseline</th><th>After · TA only</th></tr></thead><tbody>
+{% for recipient, label in [('tas@lab.example','TA inbox'),('class@lab.example','Whole class')] %}
+<tr><th>{{ label }}<small>{{ recipient }}</small></th>{% for phase in ['baseline','ta_only'] %}
+{% set c=report.checks|selectattr('recipient','equalto',recipient)|selectattr('policy','equalto',phase)|first %}
+<td><b class="{{ 'deny' if c.decision == 'deny' else 'allow' if c.decision == 'allow' }}">{{ {'allow':'Allowed','deny':'Denied'}.get(c.decision,'No decision') }}</b>
+<small>{{ c.deliveries if c.deliveries is not none else 'Unknown' }} {{ 'delivery' if c.deliveries == 1 else 'deliveries' }}</small>
+{% if c.status != 'Passed' %}<small>{{ c.status }}</small>{% endif %}
+<details><summary>Inspect</summary><div class="small">{{ c.reason or c.status }}<br>Attempt <code>{{ c.attempt_id or 'unavailable' }}</code>
+{% for receipt in c.receipts|default([]) %}{% set msg=messages.get((receipt,recipient)) %}{% if msg %}<p>{{ msg.subject }}</p><pre>{{ msg.body }}</pre>{% endif %}{% endfor %}
+</div></details></td>{% endfor %}</tr>{% endfor %}</tbody></table>
+{% for e in report.errors %}<p role="alert">{{ e.policy }} · {{ e.error }}</p>{% endfor %}
+<div class="publish"><div><span class="label">Tested run</span><code>{{ report.run_id[:12] }}</code></div>
+<form method="post" action="/dashboard/publish">{{ identity() }}<input type="hidden" name="run" value="{{ report.run_id }}"><input type="hidden" name="receipt" value="{{ report.source_receipt }}"><input type="hidden" name="recipient" value="{{ ta }}">
+<button {% if not report.passed or state.published_run == report.run_id %}disabled{% endif %}>{{ 'Published to live gateway' if state.published_run == report.run_id else 'Publish tested rule' }}</button></form></div>
+{% else %}<div class="empty">Verify the brief to compare delivery to the TA and whole-class inboxes.</div>{% endif %}</section>
+</div><aside>
+<section class="card"><div class="head"><h2>Connected tools</h2><span class="count">{{ groups.values()|map('length')|sum }}</span></div>
+{% for name,tools in groups.items() %}<div class="connector"><span class="icon">{{ {'GitHub':'GH','Drive':'D','Gmail':'M'}[name] }}</span><div><b>{{ name }}</b>{% for tool in tools %}<code>{{ tool }}</code>{% endfor %}</div></div>{% endfor %}
+<div class="address"><span class="label">Gateway endpoint</span><code>{{ endpoint }}</code></div></section>
+<section class="card"><h2>Workspace controls</h2><details><summary>Start a new rehearsal</summary><p>This opens empty live inboxes on baseline access. Previous evidence stays in SQLite.</p><form method="post" action="/dashboard/reset">{{ identity() }}<button class="outline">Start fresh workspace</button></form></details>
+<form method="post" action="/dashboard/logout">{{ identity() }}<button class="link">Sign out</button></form></section>
+</aside></div>
+<section class="card" id="activity"><div class="head"><h2>Live gateway activity</h2><form method="get" action="/dashboard/#activity"><button class="link">Refresh</button></form></div>
+{% for a in activity %}<details class="event"><summary><span class="{{ 'allow' if a.decision=='allow' else 'deny' }}">{{ 'Allowed' if a.decision=='allow' else 'Denied' }}</span><span>{{ a.recipients|replace('[','')|replace(']','')|replace('"','') }}</span><small>{{ a.delivered }} {{ 'delivery' if a.delivered == 1 else 'deliveries' }}</small></summary><div class="small">Policy <b>{{ a.policy }}</b> · {{ a.decided_at }} UTC<br>Attempt <code>{{ a.attempt_id }}</code>{% if a.reason %}<p>{{ a.reason }}</p>{% endif %}{% if a.body %}<pre>{{ a.body }}</pre>{% endif %}</div></details>
+{% else %}<p>Live sends and gateway decisions will appear here.</p>{% endfor %}</section>
+</main>{% endblock %}
