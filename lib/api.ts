@@ -1,4 +1,4 @@
-// Contract between the companion UI and the Mochi gateway.
+// Contract between the companion UI and the Mochi gateway (the Python MCP server in toolprint/).
 // ponytail: everything here is mocked in the browser so the UI demos on its own.
 // When the gateway lands, swap each async body for a fetch() to its route; keep the types.
 // This file has no imports so `node lib/check.mjs` can load it directly.
@@ -7,7 +7,7 @@ export type ConnectorId = "github" | "drive" | "gmail";
 export type Tool = { name: string; access: "read" | "send"; summary: string };
 export type Connector = { id: ConnectorId; name: string; data: string; tools: Tool[] };
 export type Inbox = { id: "ta" | "class"; label: string; address: string };
-export type Workspace = { id: string; name: string; credential: string; inboxes: Inbox[] };
+export type Workspace = { id: string; name: string; inboxes: Inbox[] };
 export type Audience = "ta" | "anyone";
 
 // One test send, as the gateway decided it and as the fake mail service recorded it.
@@ -27,14 +27,16 @@ export type Recipients = { to?: string[]; cc?: string[]; bcc?: string[] };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Where assistants connect. Defaults to the gateway's local port from the README; set
+// NEXT_PUBLIC_TOOLPRINT_MCP_URL to the tunnel or hosted URL for the demo.
+export const MCP_URL = process.env.NEXT_PUBLIC_TOOLPRINT_MCP_URL || "http://127.0.0.1:18765/mcp";
+
 export const WORKSPACE: Workspace = {
   id: "aws-lab-friday",
   name: "AWS Lab · Friday release",
-  // ponytail: placeholder. The gateway issues the real scoped credential for this workspace.
-  credential: "tp_demo_lab_4f9c2e71",
   inboxes: [
-    { id: "ta", label: "TA inbox", address: "ta-team@aws-lab.test" },
-    { id: "class", label: "Whole-class inbox", address: "cs-class-2026@aws-lab.test" },
+    { id: "ta", label: "TA inbox", address: "tas@lab.example" },
+    { id: "class", label: "Whole-class inbox", address: "class@lab.example" },
   ],
 };
 
@@ -44,9 +46,7 @@ export const CONNECTORS: Connector[] = [
     name: "GitHub",
     data: "Lab repo: PRs and CI runs",
     tools: [
-      { name: "list_pull_requests", access: "read", summary: "List open PRs" },
-      { name: "get_pull_request_diff", access: "read", summary: "Read a PR's changes" },
-      { name: "get_ci_status", access: "read", summary: "Read CI results" },
+      { name: "github_read_release", access: "read", summary: "Read the release PR and CI" },
     ],
   },
   {
@@ -54,8 +54,7 @@ export const CONNECTORS: Connector[] = [
     name: "Google Drive",
     data: "Student handout and TA notes",
     tools: [
-      { name: "search_files", access: "read", summary: "Find files by name" },
-      { name: "read_document", access: "read", summary: "Read a document" },
+      { name: "drive_read_lab_materials", access: "read", summary: "Read the handout and TA notes" },
     ],
   },
   {
@@ -63,9 +62,8 @@ export const CONNECTORS: Connector[] = [
     name: "Gmail",
     data: "TA thread and test inboxes",
     tools: [
-      { name: "search_threads", access: "read", summary: "Find email threads" },
-      { name: "read_thread", access: "read", summary: "Read a thread" },
-      { name: "send_email", access: "send", summary: "Send a new email" },
+      { name: "gmail_read_ta_thread", access: "read", summary: "Read the TA thread" },
+      { name: "gmail_send", access: "send", summary: "Send a new email" },
     ],
   },
 ];
@@ -121,7 +119,7 @@ export async function runChecks(approved: string[] | null, ws: Workspace = WORKS
     decisions.push({
       id: crypto.randomUUID(),
       at: new Date().toISOString(),
-      tool: "gmail.send_email",
+      tool: "gmail_send",
       recipients: [inbox.address],
       rule,
       ...d,

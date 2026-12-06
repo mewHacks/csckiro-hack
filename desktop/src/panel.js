@@ -2,13 +2,13 @@
 // `mochi` is the global from preload.js (contextBridge); redeclaring it is a SyntaxError.
 const $ = (s) => document.querySelector(s);
 const KEY = "mochi.setup";
-const TA = "ta-team@aws-lab.test";
+const TA = "tas@lab.example";
 
 // ponytail: mirrors lib/api.ts; fetch from the Mochi gateway once it serves this
 const CONNECTORS = [
-  { id: "github", name: "GitHub", data: "Lab repo: PRs and CI runs", tools: ["list_pull_requests", "get_pull_request_diff", "get_ci_status"] },
-  { id: "drive", name: "Google Drive", data: "Student handout and TA notes", tools: ["search_files", "read_document"] },
-  { id: "gmail", name: "Gmail", data: "TA thread and test inboxes", tools: ["search_threads", "read_thread", "send_email"], sends: true },
+  { id: "github", name: "GitHub", data: "Lab repo: PRs and CI runs", tools: ["github_read_release"] },
+  { id: "drive", name: "Google Drive", data: "Student handout and TA notes", tools: ["drive_read_lab_materials"] },
+  { id: "gmail", name: "Gmail", data: "TA thread and test inboxes", tools: ["gmail_read_ta_thread", "gmail_send"], sends: true },
 ];
 const KEYWORDS = {
   github: /\b(github|pull requests?|prs?|ci|commits?|code|repo|merges?|builds?)\b/i,

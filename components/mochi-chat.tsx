@@ -34,7 +34,7 @@ const VOICE_ERRORS: Record<string, string> = {
 };
 
 const TA = WORKSPACE.inboxes[0].address;
-const START = ["What can my assistant do?", "Only let it email the TAs", "Run the checks", "Publish the rule"];
+const START = ["What can my assistant do?", "Only let it email the TAs", "Verify the rule", "Publish the rule"];
 const YES = /^(yes|yeah|yep|sure|ok(ay)?|do it|go ahead|confirm)\b/;
 const NO = /^(no|nope|not (yet|now)|cancel|stop|never ?mind|keep it)\b/;
 
@@ -136,7 +136,7 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
     if (on.length === 0) return say("Right now it can't reach anything. All its tools are switched off.", START);
     const reach = list(on.map((c) => `${c.name} (${c.tools.length} tools)`));
     say(`Your assistant can reach ${reach}. Everything is read-only except sending email through Gmail. ${rule()}`, [
-      setup.audience === "ta" ? "Run the checks" : "Only let it email the TAs",
+      setup.audience === "ta" ? "Verify the rule" : "Only let it email the TAs",
       "Is the rule live?",
     ]);
   }
@@ -146,13 +146,13 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
     if (busy) return say("The checks are already running. Give me a second.");
     say("Sending the same brief to both test inboxes, first with no rule, then with yours…");
     const rows = await run(audience);
-    if (!rows) return say("The test run didn't finish, so nothing counts as tested. Want me to try again?", ["Run the checks"]);
+    if (!rows) return say("The test run didn't finish, so nothing counts as tested. Want me to try again?", ["Verify the rule"]);
     const summary = rows
       .map((r) => `${r.inbox.label}: ${outcome(r.before)} before, ${outcome(r.after)} after.`)
       .join(" ");
     if (audience === "anyone")
       return say(`${summary} With no rule, the whole class gets it too. Want me to limit it to the TA inbox?`, ["Only let it email the TAs"]);
-    if (!rulePasses(rows)) return say(`${summary} That doesn't match the rule, so I won't publish it.`, ["Run the checks"]);
+    if (!rulePasses(rows)) return say(`${summary} That doesn't match the rule, so I won't publish it.`, ["Verify the rule"]);
     pending.current = "publish";
     say(`${summary} The TA brief still lands and the class send is blocked. Should I publish the rule?`, ["Yes, publish it", "Not yet"]);
   }
@@ -176,9 +176,9 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
 
   function restrict() {
     if (!gmailOn) return say("Gmail is off, so there's nothing to restrict.");
-    if (setup.audience === "ta") return say("It's already set to the TA inbox only.", live ? [] : ["Run the checks", "Publish the rule"]);
+    if (setup.audience === "ta") return say("It's already set to the TA inbox only.", live ? [] : ["Verify the rule", "Publish the rule"]);
     saveSetup({ audience: "ta" });
-    say(`Done. I've set the rule to ${TA} only. It isn't live until we publish it. Want me to test it first?`, ["Run the checks"]);
+    say(`Done. I've set the rule to ${TA} only. It isn't live until we publish it. Want me to test it first?`, ["Verify the rule"]);
   }
 
   function askAnyone() {

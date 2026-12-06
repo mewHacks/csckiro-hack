@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Copy, Eye, EyeOff, FileText, GitPullRequest, Mail, RotateCcw } from "lucide-react";
+import { Check, Copy, FileText, GitPullRequest, Mail, RotateCcw } from "lucide-react";
 import type { ConnectorId, Tool } from "@/lib/api";
 
 const base =
@@ -106,9 +106,8 @@ export function CodeBlock({ label, code }: { label: string; code: string }) {
   );
 }
 
-/** Read-only value with copy, and optional masking for credentials. */
-export function CopyField({ label, value, secret = false }: { label: string; value: string; secret?: boolean }) {
-  const [shown, setShown] = useState(!secret);
+/** Read-only value with a copy button. */
+export function CopyField({ label, value }: { label: string; value: string }) {
   const [state, copy] = useCopy(value);
   const id = `copy-${label.replace(/\W+/g, "-").toLowerCase()}`;
   return (
@@ -120,19 +119,25 @@ export function CopyField({ label, value, secret = false }: { label: string; val
         <input
           id={id}
           readOnly
-          type={shown ? "text" : "password"}
           value={value}
           onFocus={(e) => e.currentTarget.select()}
           className={`h-10 min-w-0 flex-1 rounded-lg border border-border bg-muted px-3 font-mono text-sm ${focusRing}`}
         />
-        {secret && (
-          <button type="button" onClick={() => setShown(!shown)} className={btn.secondary} aria-label={shown ? `Hide ${label}` : `Show ${label}`}>
-            {shown ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-          </button>
-        )}
         <CopyButton label={label} state={state} onClick={copy} />
       </div>
     </div>
+  );
+}
+
+/** Where the assistant's credential lives. Following the gateway setup, the token never appears in the UI. */
+export function TokenNote() {
+  return (
+    <p className="rounded-lg border border-border bg-muted p-3 text-xs leading-5 text-muted-foreground">
+      <span className="font-medium text-foreground">Credential:</span> the gateway&apos;s{" "}
+      <code className="font-mono">TOOLPRINT_TOKEN</code>, kept in <code className="font-mono">.demo/gateway.env</code> on the
+      gateway machine. It never appears on this page, and it only works on the gateway. Each upstream tool keeps its own
+      authorisation.
+    </p>
   );
 }
 

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, TriangleExclamationPoint } from "lucide-react";
 import { Companion, COMPANION_NAME, type Mood } from "@/components/companion";
-import { Brand, btn, Choice, CodeBlock, ConnectorIcon, CopyField, focusRing, LoadError, Skeleton, ToolList } from "@/components/ui";
-import { getConnectors, suggestConnectors, WORKSPACE, type Audience, type ConnectorId } from "@/lib/api";
+import { Brand, btn, Choice, CodeBlock, ConnectorIcon, CopyField, focusRing, LoadError, Skeleton, TokenNote, ToolList } from "@/components/ui";
+import { getConnectors, MCP_URL, suggestConnectors, WORKSPACE, type Audience, type ConnectorId } from "@/lib/api";
 import { saveSetup, useLoad } from "@/lib/hooks";
 
 type Step = "welcome" | "workflow" | "reading" | "tools" | "audience" | "connect" | "done";
@@ -24,11 +24,11 @@ const EXAMPLES = [
   },
 ];
 
-type Client = "kiro" | "codex" | "claude";
+// Same clients and setup as the gateway README: Claude Desktop through the bridge, Codex as the fallback.
+type Client = "desktop" | "codex";
 const CLIENTS: { id: Client; name: string }[] = [
-  { id: "kiro", name: "Kiro Web" },
+  { id: "desktop", name: "Claude Desktop" },
   { id: "codex", name: "Codex" },
-  { id: "claude", name: "Claude Code" },
 ];
 
 export default function Onboarding() {
@@ -37,7 +37,7 @@ export default function Onboarding() {
   const [workflow, setWorkflow] = useState("");
   const [picked, setPicked] = useState<ConnectorId[]>([]);
   const [audience, setAudience] = useState<Audience>("ta");
-  const [client, setClient] = useState<Client>("kiro");
+  const [client, setClient] = useState<Client>("desktop");
   const [error, setError] = useState("");
   const connectors = useLoad(getConnectors);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -68,7 +68,6 @@ export default function Onboarding() {
   }
 
   const progress = PROGRESS.indexOf(step);
-  const mcpUrl = typeof window === "undefined" ? "/mcp" : `${window.location.origin}/mcp`;
   const n = picked.length;
 
   const say: Record<Step, React.ReactNode> = {
@@ -309,12 +308,12 @@ export default function Onboarding() {
                 <option value={WORKSPACE.id}>{WORKSPACE.name} (preconfigured)</option>
               </select>
             </div>
-            <CopyField label="MCP server URL" value={mcpUrl} />
-            <CopyField label="Scoped credential" value={WORKSPACE.credential} secret />
+            <CopyField label="MCP server URL" value={MCP_URL} />
+            <TokenNote />
 
             <fieldset className="flex flex-col gap-3">
               <legend className="mb-1.5 text-xs font-medium text-muted-foreground">Your assistant</legend>
-              <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
                 {CLIENTS.map((c) => (
                   <label
                     key={c.id}
@@ -332,7 +331,7 @@ export default function Onboarding() {
                   </label>
                 ))}
               </div>
-              <ClientSteps client={client} url={mcpUrl} />
+              <ClientSteps client={client} url={MCP_URL} />
             </fieldset>
 
             <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
@@ -381,32 +380,29 @@ function Nav({ onBack, next }: { onBack: () => void; next: string }) {
 }
 
 function ClientSteps({ client, url }: { client: Client; url: string }) {
-  if (client === "kiro")
-    return (
-      <ol className="list-decimal space-y-1 pl-5 text-sm">
-        <li>In Kiro Web, open the MCP settings.</li>
-        <li>Add a remote MCP server and paste the URL above.</li>
-        <li>Paste the scoped credential when it asks for authentication.</li>
-      </ol>
-    );
-  if (client === "codex")
+  if (client === "desktop")
     return (
       <div className="flex flex-col gap-2 text-sm">
         <p>
-          Add this to <code className="font-mono">~/.codex/config.toml</code>, then set{" "}
-          <code className="font-mono">MOCHI_TOKEN</code> to the credential.
+          Install the bridge with <code className="font-mono">uv sync --frozen --group desktop --python 3.11</code>. Add this
+          under <code className="font-mono">mcpServers</code> in{" "}
+          <code className="font-mono break-all">~/Library/Application Support/Claude/claude_desktop_config.json</code>, using
+          your project path, then relaunch Claude Desktop.
         </p>
-        <CodeBlock label="Codex config" code={`[mcp_servers.mochi]\nurl = "${url}"\nbearer_token_env_var = "MOCHI_TOKEN"`} />
+        <CodeBlock
+          label="Claude Desktop config"
+          code={`"mochi": {\n  "command": "/absolute/project/path/.venv/bin/python",\n  "args": ["/absolute/project/path/scripts/claude_desktop_bridge.py"],\n  "env": {"TOOLPRINT_MCP_URL": "${url}"}\n}`}
+        />
       </div>
     );
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>
-        With <code className="font-mono">MOCHI_TOKEN</code> set to the credential, run:
+        With <code className="font-mono">TOOLPRINT_TOKEN</code> exported, start Codex:
       </p>
       <CodeBlock
-        label="Claude Code command"
-        code={`claude mcp add --transport http mochi ${url} \\\n  --header "Authorization: Bearer $MOCHI_TOKEN"`}
+        label="Codex command"
+        code={`codex -c 'mcp_servers.mochi.url="${url}"' \\\n  -c 'mcp_servers.mochi.bearer_token_env_var="TOOLPRINT_TOKEN"'`}
       />
     </div>
   );

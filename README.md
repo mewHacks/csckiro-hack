@@ -14,7 +14,7 @@ npm run check    # self-check for the recipient rule and tool suggestions
 
 | Path | What it does |
 |---|---|
-| `app/page.tsx` | Onboarding with Mochi, the companion: workflow → suggested tools → who can receive email → connect Kiro Web, Codex or Claude Code |
+| `app/page.tsx` | Onboarding with Mochi, the companion: workflow → suggested tools → who can receive email → connect Claude Desktop (through the bridge) or Codex |
 | `app/dashboard/page.tsx` | Manual setup: turn connectors on or off, choose the recipient rule, run before/after checks, publish |
 | `components/mochi-chat.tsx` | Chat with Mochi by text or voice. Mochi runs the same dashboard actions: explains access, restricts sends, runs checks, publishes after you confirm |
 | `lib/api.ts` | The contract with the gateway: types, the recipient check, and mocked calls |
@@ -25,7 +25,7 @@ npm run check    # self-check for the recipient rule and tool suggestions
 
 ## Connecting the UI to the gateway
 
-The web UI still runs on the mocks in `lib/api.ts`. The Python gateway below is real. To join them, replace the bodies of `getConnectors`, `runChecks` and `publishRule` with `fetch()` calls to the gateway, and keep the types.
+The web UI still runs on the mocks in `lib/api.ts`, using the gateway's real tool names (`gmail_send` and the three planned reads) and mailboxes (`tas@lab.example`, `class@lab.example`). The Python gateway below is real. The UI shows `http://127.0.0.1:18765/mcp` as the MCP URL; set `NEXT_PUBLIC_TOOLPRINT_MCP_URL` to your tunnel or hosted URL for the demo. The UI never shows the token: assistants use the `TOOLPRINT_TOKEN` from `.demo/gateway.env`. To join them, replace the bodies of `getConnectors`, `runChecks` and `publishRule` with `fetch()` calls to the gateway, and keep the types.
 
 ## Gateway (Python MCP server)
 

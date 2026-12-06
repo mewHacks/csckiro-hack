@@ -5,11 +5,12 @@ import { useState } from "react";
 import { CircleCheck, CircleDashed, CircleX, Play, RotateCcw, Send, ShieldCheck, Upload } from "lucide-react";
 import { type Mood } from "@/components/companion";
 import { MochiChat } from "@/components/mochi-chat";
-import { Brand, btn, Card, Choice, ConnectorIcon, CopyField, LoadError, Skeleton, ToolList } from "@/components/ui";
+import { Brand, btn, Card, Choice, ConnectorIcon, CopyField, LoadError, Skeleton, TokenNote, ToolList } from "@/components/ui";
 import {
   approvedFor,
   CONNECTORS,
   getConnectors,
+  MCP_URL,
   publishRule,
   rulePasses,
   runChecks,
@@ -135,11 +136,8 @@ export default function Dashboard() {
             <details className="rounded-lg border border-border p-3">
               <summary className="cursor-pointer text-sm font-medium">Connection details</summary>
               <div className="flex flex-col gap-3 pt-3">
-                <CopyField label="MCP server URL" value={`${window.location.origin}/mcp`} />
-                <CopyField label="Scoped credential" value={WORKSPACE.credential} secret />
-                <p className="text-xs text-muted-foreground">
-                  This credential only works on the Mochi gateway. Each upstream tool keeps its own authorisation.
-                </p>
+                <CopyField label="MCP server URL" value={MCP_URL} />
+                <TokenNote />
               </div>
             </details>
           </Card>
@@ -179,7 +177,7 @@ export default function Dashboard() {
 
                 {setup.audience === "ta" && (
                   <p className="rounded-lg border border-border bg-muted p-3 text-sm leading-6">
-                    Allow <code className="font-mono">gmail.send_email</code> only when every <em>to</em>, <em>cc</em> and{" "}
+                    Allow <code className="font-mono">gmail_send</code> only when every <em>to</em>, <em>cc</em> and{" "}
                     <em>bcc</em> address is <code className="font-mono">{WORKSPACE.inboxes[0].address}</code>. Deny everything
                     else. GitHub, Drive and Gmail reads stay available.
                   </p>
@@ -193,7 +191,7 @@ export default function Dashboard() {
                     aria-busy={run === "running"}
                     className={passed ? btn.secondary : btn.primary}
                   >
-                    <Play className="size-4" aria-hidden /> {rows ? "Rerun checks" : "Run checks"}
+                    <Play className="size-4" aria-hidden /> {rows ? "Verify again" : "Verify rule"}
                   </button>
                   <button
                     type="button"
@@ -203,14 +201,14 @@ export default function Dashboard() {
                     className={passed && !live ? btn.primary : btn.secondary}
                   >
                     <Upload className="size-4" aria-hidden />
-                    {live ? "Published" : publish === "publishing" ? "Publishing…" : "Publish rule"}
+                    {live ? "Published" : publish === "publishing" ? "Publishing…" : "Publish tested rule"}
                   </button>
                 </div>
                 {!passed && !live && (
                   <p className="text-xs text-muted-foreground">
                     {setup.audience === "anyone"
                       ? "Publishing needs a rule. Pick “TA inbox only” first."
-                      : "Publishing unlocks once the checks below pass."}
+                      : "Publishing unlocks once the rule is verified below."}
                   </p>
                 )}
                 {publish === "error" && (
@@ -256,7 +254,7 @@ export default function Dashboard() {
               Gateway decisions
             </h2>
             {log.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No calls yet. Run checks to see each decision here.</p>
+              <p className="text-sm text-muted-foreground">No calls yet. Verify the rule to see each decision here.</p>
             ) : (
               <ol className="flex flex-col gap-3">
                 {log.map((d) => (
@@ -336,11 +334,11 @@ function mochiSays(s: { setup: Setup; gmailOn: boolean; live: boolean; running: 
           text: (
             <>
               Right now your assistant can email <strong>anyone</strong>, including the whole class. Pick “TA inbox only”
-              and run checks.
+              and verify it.
             </>
           ),
         };
-  if (!s.tested) return { mood: "idle", text: "Good choice. Run checks and I'll send the same brief to both inboxes, before and after the rule." };
+  if (!s.tested) return { mood: "idle", text: "Good choice. Verify the rule and I'll send the same brief to both inboxes, before and after the rule." };
   if (s.passed) return { mood: "excited", text: "The TA brief still lands and the class send is denied. Publish when you're ready." };
   return { mood: "idle", text: "Something doesn't match the rule. Check the table before you publish." };
 }
@@ -404,9 +402,9 @@ function ChecksTable({
   if (!rows)
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        {stale ? "The rule changed since the last run. Run checks again to compare." : "Not tested yet. Run checks to compare both inboxes."}
+        {stale ? "The rule changed since the last run. Verify it again to compare." : "Not tested yet. Verify the rule to compare both inboxes."}
         <button type="button" onClick={onRun} className={btn.secondary}>
-          <Play className="size-4" aria-hidden /> Run checks
+          <Play className="size-4" aria-hidden /> Verify rule
         </button>
       </div>
     );
