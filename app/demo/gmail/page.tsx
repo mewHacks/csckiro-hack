@@ -7,12 +7,13 @@ import { WORKSPACE } from "@/lib/api";
 import { request } from "@/lib/workspace";
 
 type InboxData = {
+  project: string;
   recipient: string;
   phase: "live" | "baseline" | "ta_only";
   messages: { receipt_id: string; subject: string; body: string; delivered_at: string }[];
 };
 const titles = {
-  live: "Live workspace",
+  live: "Live inbox",
   baseline: "Verification · Before the rule",
   ta_only: "Verification · After the rule",
 };
@@ -84,7 +85,7 @@ export default function DemoGmail() {
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dae0e9] pb-4">
                 <div>
-                  <p className="text-xs font-semibold text-[#55667f]">{titles[data.phase]}</p>
+                  <p className="text-xs font-semibold text-[#55667f]">{data.project} · {titles[data.phase]}</p>
                   <h2 className="break-all text-xl font-medium">{data.recipient}</h2>
                 </div>
                 <button

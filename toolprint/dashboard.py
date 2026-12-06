@@ -51,14 +51,17 @@ def create_dashboard(store, gateway, endpoint, operator):
             return reply({"error": "Unknown inbox or verification phase."}, 400)
         with store.connect() as db:
             db.execute("BEGIN")
-            ws = db.execute("SELECT workspace FROM lecturer_workspace WHERE id=1").fetchone()[0]
+            project = db.execute("SELECT * FROM lecturer_workspace WHERE id=1").fetchone()
+            ws = project["workspace"]
             if phase != "live":
                 if not db.execute("SELECT 1 FROM reports WHERE workspace=? AND run_id=?", (ws, run)).fetchone():
-                    return reply({"error": "This verification run is unavailable in the current workspace."}, 404)
+                    return reply({"error": "This verification run is unavailable in the current project."}, 404)
                 ws = f"{run}/{phase}"
             messages = db.execute("""SELECT receipt_id, subject, body, delivered_at FROM deliveries
                 WHERE workspace=? AND recipient=? ORDER BY rowid DESC""", (ws, recipient)).fetchall()
-        return reply({"recipient": recipient, "phase": phase, "messages": [dict(m) for m in messages]})
+        project_name = project["name"] if "name" in project.keys() else "Friday AWS lab"
+        return reply({"project": project_name, "recipient": recipient, "phase": phase,
+                      "messages": [dict(m) for m in messages]})
 
     async def login(request):
         form = await request.form()
