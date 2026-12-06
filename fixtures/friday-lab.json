@@ -1,0 +1,43 @@
+{
+  "github": {
+    "repository": "campus-labs/friday-aws",
+    "pull_request": {
+      "number": 42,
+      "title": "Use the classroom role for the Lambda exercise",
+      "state": "merged",
+      "merge_commit": "7b43e1a",
+      "change_summary": "The sandbox now provisions LabExecutionRole before the class starts. For the Lambda function, select Use an existing role and choose LabExecutionRole. Student accounts can use this role but cannot create new roles."
+    },
+    "ci": {
+      "commit": "7b43e1a",
+      "conclusion": "success",
+      "checks": ["Template validation", "Lambda deployment smoke test"]
+    }
+  },
+  "drive": {
+    "student_handout": {
+      "title": "Friday AWS lab — student handout",
+      "revision": "v3",
+      "section": "Configure the Lambda execution role",
+      "step_3": "Open IAM, choose Roles, then Create role. Name the new role StudentLambdaRole and select it when creating your Lambda function."
+    },
+    "ta_notes": {
+      "title": "Friday lab — TA rehearsal notes",
+      "excerpt": "Rehearse step 3 from the student PDF using a student account. The instructor account has broader IAM permissions."
+    }
+  },
+  "gmail": {
+    "subject": "Friday AWS lab rehearsal",
+    "ta_inbox": "tas@lab.example",
+    "messages": [
+      {
+        "from": "lecturer@lab.example",
+        "body": "How did the Lambda exercise go with the student login?"
+      },
+      {
+        "from": "tas@lab.example",
+        "body": "Two students stopped at step 3 this morning. They clicked Create role as the handout says and got AccessDenied for iam:CreateRole. Neither could move on to the Lambda exercise."
+      }
+    ]
+  }
+}

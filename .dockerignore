@@ -3,3 +3,9 @@
 !uv.lock
 !toolprint/
 !toolprint/*.py
+!toolprint/templates/
+!toolprint/templates/*.html
+!toolprint/static/
+!toolprint/static/*.css
+!fixtures/
+!fixtures/friday-lab.json

@@ -5,6 +5,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY toolprint ./toolprint
+COPY fixtures/friday-lab.json ./fixtures/friday-lab.json
 RUN useradd --system toolprint && mkdir /data && chown toolprint /data
 USER toolprint
 ENV TOOLPRINT_DB=/data/mail.sqlite3
