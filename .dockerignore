@@ -9,6 +9,7 @@
 !package-lock.json
 !tsconfig.json
 !next.config.ts
+!postcss.config.mjs
 !app/
 !app/**
 !components/
