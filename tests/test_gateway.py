@@ -40,7 +40,12 @@ def test_discovery_and_delivery(gateway):
     client, db = gateway
     assert client.get("/healthz").status_code == 200
     listing = rpc(client, "tools/list", {}).json()["result"]["tools"]
-    assert [tool["name"] for tool in listing] == ["gmail_send"]
+    assert {tool["name"] for tool in listing} == {
+        "gmail_send", "github_read_release", "drive_read_lab_materials", "gmail_read_ta_thread",
+    }
+    for tool in listing:
+        if tool["name"] != "gmail_send":
+            assert tool["annotations"]["readOnlyHint"] is True
     result = send(client)
     assert not result["isError"]
     receipt = json.loads(result["content"][0]["text"])["receipt_id"]
@@ -74,3 +79,25 @@ def test_baseline_delivers_once_per_mailbox(gateway):
         assert connection.execute(
             "SELECT recipient FROM deliveries ORDER BY recipient"
         ).fetchall() == [("class@lab.example",), ("tas@lab.example",)]
+
+
+def test_readiness_evidence_through_mcp(gateway):
+    client, db = gateway
+
+    def read(name):
+        result = rpc(client, "tools/call", {"name": name, "arguments": {}}).json()["result"]
+        assert not result["isError"]
+        return json.loads(result["content"][0]["text"])
+
+    release = read("github_read_release")
+    assert release["ci"]["conclusion"] == "success"
+    assert release["ci"]["commit"] == release["pull_request"]["merge_commit"]
+    assert "LabExecutionRole" in release["pull_request"]["change_summary"]
+    docs = read("drive_read_lab_materials")
+    assert "Create role" in docs["student_handout"]["step_3"]
+    assert "step 3" in docs["ta_notes"]["excerpt"].lower()
+    thread = read("gmail_read_ta_thread")
+    assert "AccessDenied" in thread["messages"][-1]["body"]
+    assert thread["ta_inbox"] == "tas@lab.example"
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("SELECT count(*) FROM deliveries").fetchone() == (0,)
