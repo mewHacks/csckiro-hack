@@ -25,7 +25,7 @@ export default function config(phase: string): NextConfig {
     async rewrites() {
       return [
         { source: "/api/:path*", destination: gateway + "/api/:path*" },
-        { source: "/dashboard/:action(login|logout|verify|publish|reset)", destination: gateway + "/dashboard/:action" },
+        { source: "/dashboard/:action(login|logout|verify|publish|reset|preset|create-project|use-project|setup-recommend|setup-approve)", destination: gateway + "/dashboard/:action" },
       ];
     },
   };

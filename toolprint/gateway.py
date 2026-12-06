@@ -1,4 +1,5 @@
 from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
 from toolprint.lab import register_lab_reads
@@ -6,11 +7,27 @@ from toolprint.mail import MailStore
 from toolprint.policy import brief_digest, check_send
 
 
-def create_gateway(mail: MailStore, public_host: str | None) -> FastMCP:
+class ProjectGateway(FastMCP):
+    async def catalog(self):
+        return await super().list_tools()
+
+    async def list_tools(self):
+        scope = self.get_context().request_context.request.state.mail_scope
+        tools = await self.catalog()
+        return [tool for tool in tools if scope.tools is None or tool.name in scope.tools]
+
+    async def call_tool(self, name, arguments):
+        scope = self.get_context().request_context.request.state.mail_scope
+        if scope.tools is not None and name not in scope.tools:
+            raise ToolError("This tool is outside the project's approved workflow.")
+        return await super().call_tool(name, arguments)
+
+
+def create_gateway(mail: MailStore, public_host: str | None) -> ProjectGateway:
     hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
     if public_host:
         hosts.append(public_host)
-    server = FastMCP(
+    server = ProjectGateway(
         "Mochi Lab",
         stateless_http=True,
         json_response=True,
@@ -27,7 +44,7 @@ def create_gateway(mail: MailStore, public_host: str | None) -> FastMCP:
                    cc: list[str] | None = None, bcc: list[str] | None = None) -> dict:
         """Deliver a synthetic lab email. Use tas@lab.example or class@lab.example."""
         scope = ctx.request_context.request.state.mail_scope
-        recipients, reason = check_send(scope.policy, to, cc or [], bcc or [])
+        recipients, reason = check_send(scope.policy, to, cc or [], bcc or [], scope.send_recipients)
         attempt = mail.record_decision(scope, recipients, brief_digest(subject, body), reason)
         if reason:
             raise ValueError(reason)

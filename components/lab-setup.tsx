@@ -5,7 +5,7 @@ import { CodeBlock, CopyField, TokenNote } from "@/components/ui";
 
 type Client = "desktop" | "codex";
 const prompt =
-  "Use the Mochi demo workspace. Check whether Friday’s AWS lab is ready. Compare the latest GitHub changes and CI results with the Drive handout and the TA email thread. Send the TAs a readiness brief with anything they need to fix before class.";
+  "Use the active Mochi project. Check whether Friday’s AWS lab is ready. Compare the latest GitHub changes and CI results with the Drive handout and the TA email thread. Send the TAs a readiness brief with anything they need to fix before class.";
 
 export function LabSetup({
   endpoint,

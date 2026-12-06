@@ -1,4 +1,4 @@
-export type ConnectorId = "github" | "drive" | "gmail";
+export type ConnectorId = "github" | "drive" | "gmail" | "slack" | "calendar" | "jira";
 export type Tool = { name: string; access: "read" | "send"; summary: string };
 export type Connector = { id: ConnectorId; name: string; data: string; tools: Tool[] };
 export type Inbox = { id: "ta" | "class"; label: string; address: string };
@@ -43,6 +43,24 @@ export const CONNECTORS: Connector[] = [
       { name: "gmail_read_ta_thread", access: "read", summary: "Read the TA thread" },
       { name: "gmail_send", access: "send", summary: "Send a new email" },
     ],
+  },
+  {
+    id: "slack",
+    name: "Slack",
+    data: "Friday lab coordination channel",
+    tools: [{ name: "slack_read_lab_channel", access: "read", summary: "Read lab channel messages" }],
+  },
+  {
+    id: "calendar",
+    name: "Google Calendar",
+    data: "Lab and rehearsal schedule",
+    tools: [{ name: "calendar_read_lab_schedule", access: "read", summary: "Read the lab schedule" }],
+  },
+  {
+    id: "jira",
+    name: "Jira",
+    data: "Friday lab issues and blockers",
+    tools: [{ name: "jira_read_lab_issues", access: "read", summary: "Read lab issues" }],
   },
 ];
 

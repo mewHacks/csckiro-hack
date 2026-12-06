@@ -16,6 +16,8 @@ TA_RULE = f"{TA_ONLY}:v1:to,cc,bcc:{TA}"
 class Scope:
     workspace: str
     policy: str
+    tools: frozenset[str] | None = None
+    send_recipients: frozenset[str] | None = None
 
 
 def brief_digest(subject: str, body: str) -> str:
@@ -23,7 +25,8 @@ def brief_digest(subject: str, body: str) -> str:
     return sha256(encoded).hexdigest()
 
 
-def check_send(policy: str, to: list[str], cc: list[str], bcc: list[str]):
+def check_send(policy: str, to: list[str], cc: list[str], bcc: list[str],
+               approved: frozenset[str] | None = None):
     recipients = sorted({value.strip().lower() for value in [*to, *cc, *bcc]})
     if not to:
         return recipients, "Supply at least one address in to."
@@ -33,4 +36,6 @@ def check_send(policy: str, to: list[str], cc: list[str], bcc: list[str]):
         return recipients, f"TA inbox only: every destination must be {TA}."
     if policy not in (BASELINE, TA_ONLY):
         return recipients, "Unknown policy."
+    if approved is not None and not approved.issuperset(recipients):
+        return recipients, "Every destination must be in the approved workflow's email recipients."
     return recipients, None

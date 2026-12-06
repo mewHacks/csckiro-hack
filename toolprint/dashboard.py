@@ -4,6 +4,7 @@ import json
 import secrets
 from pathlib import Path
 
+from itsdangerous import BadData, URLSafeTimedSerializer
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -12,6 +13,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from toolprint.policy import BASELINE, CLASS, TA, TA_ONLY
+from toolprint.setup_agent import ModelError, model_settings, parse_messages, recommend
 from toolprint.verify import verify_brief
 
 
@@ -20,14 +22,18 @@ def reply(data, status=200):
 
 
 def create_dashboard(store, gateway, endpoint, operator):
+    approvals = URLSafeTimedSerializer(operator, salt="mochi-setup-approval-v1")
+
     async def workspace(request):
         if not request.session.get("csrf"):
-            return reply({"error": "Enter the lecturer key to open the workspace."}, 401)
-        tools = await gateway.list_tools()
+            return reply({"error": "Enter the lecturer key to open the project."}, 401)
+        tools = await gateway.catalog()
         with store.connect() as db:
             db.execute("BEGIN")
-            state = db.execute("SELECT * FROM lecturer_workspace WHERE id=1").fetchone()
+            state = db.execute("SELECT * FROM projects WHERE active=1").fetchone()
             ws = state["workspace"]
+            projects = db.execute("""SELECT workspace, name, policy, setup_policy IS NOT NULL AS has_setup
+                FROM projects ORDER BY name""").fetchall()
             briefs = db.execute("""SELECT receipt_id, subject FROM deliveries WHERE workspace=?
                 AND recipient=? ORDER BY rowid DESC""", (ws, TA)).fetchall()
             row = db.execute("SELECT report FROM reports WHERE workspace=? ORDER BY rowid DESC LIMIT 1",
@@ -35,9 +41,13 @@ def create_dashboard(store, gateway, endpoint, operator):
             activity = db.execute("""SELECT d.*, (SELECT count(*) FROM deliveries m WHERE
                 m.workspace=d.workspace AND m.receipt_id=d.attempt_id) AS delivered
                 FROM decisions d WHERE workspace=? ORDER BY rowid DESC LIMIT 8""", (ws,)).fetchall()
+        setup = json.loads(state["setup_policy"]) if state["setup_policy"] else None
         return reply({"csrf": request.session["csrf"], "workspace": ws, "policy": state["policy"],
+                      "name": state["name"], "projects": [dict(p) for p in projects],
                       "published_run": state["published_run"], "endpoint": endpoint,
-                      "tools": [t.name for t in tools], "briefs": [dict(b) for b in briefs],
+                      "tools": [t.name for t in tools if setup is None or t.name in setup["tools"]],
+                      "setup": setup, "setup_model_ready": model_settings() is not None,
+                      "briefs": [dict(b) for b in briefs],
                       "report": json.loads(row["report"]) if row else None,
                       "activity": [{**a, "recipients": json.loads(a["recipients"])} for a in activity]})
 
@@ -70,6 +80,35 @@ def create_dashboard(store, gateway, endpoint, operator):
         request.session["csrf"] = secrets.token_urlsafe(32)
         return reply({"ok": True})
 
+    async def setup_recommend(ws, csrf, form):
+        settings = model_settings()
+        if settings is None:
+            return reply({"error": "Configure a setup model on the Mochi gateway to get recommendations."}, 503)
+        messages = parse_messages(form.get("messages", ""))
+        with store.connect() as db:
+            state = db.execute("""SELECT policy,policy_revision FROM projects
+                WHERE workspace=? AND active=1""", (ws,)).fetchone()
+        if state is None:
+            raise ValueError("The active project changed. Refresh the dashboard.")
+        catalog = {tool.name: tool.description for tool in await gateway.catalog()}
+        addresses = [TA] if state["policy"] == TA_ONLY else [TA, CLASS]
+        result = await recommend(settings, messages, catalog, addresses)
+        if proposal := result.get("proposal"):
+            proposal["approval"] = approvals.dumps({
+                "workspace": ws, "session": csrf, "revision": state["policy_revision"],
+                "setup": dict(proposal),
+            })
+        return reply(result)
+
+    def setup_approve(ws, csrf, form):
+        try:
+            approval = approvals.loads(form.get("approval", ""), max_age=900)
+        except BadData:
+            raise ValueError("This recommendation expired or is invalid. Ask Mochi for a new one.") from None
+        if approval["workspace"] != ws or not secrets.compare_digest(approval["session"], csrf):
+            raise ValueError("This recommendation belongs to a different project or session.")
+        store.apply_setup(ws, approval["revision"], approval["setup"])
+
     async def action(request):
         form = await request.form()
         csrf = request.session.get("csrf")
@@ -79,7 +118,12 @@ def create_dashboard(store, gateway, endpoint, operator):
         ws = form.get("workspace", "")
         try:
             if ws != store.live_scope().workspace:
-                raise ValueError("The active workspace changed. Refresh the dashboard.")
+                raise ValueError("The active project changed. Refresh the dashboard.")
+            if mode == "setup-recommend":
+                return await setup_recommend(ws, csrf, form)
+            if mode == "setup-approve":
+                setup_approve(ws, csrf, form)
+                return reply({"ok": True})
             if mode == "verify":
                 if form.get("recipient") != TA:
                     raise ValueError("Choose the TA inbox before verifying.")
@@ -89,12 +133,22 @@ def create_dashboard(store, gateway, endpoint, operator):
                 store.publish(ws, form.get("run"), form.get("receipt"), form.get("recipient"))
             elif mode == "reset":
                 store.reset_workspace(ws)
+            elif mode == "create-project":
+                store.use_project(ws, name=str(form.get("name", "")))
+            elif mode == "use-project":
+                store.use_project(ws, target=form.get("target"))
+            elif mode == "preset":
+                if form.get("enabled") not in ("on", "off"):
+                    raise ValueError("Select On or Off for the TA-only preset.")
+                store.set_preset(ws, form["enabled"] == "on")
             elif mode == "logout":
                 request.session.clear()
             else:
                 return reply({"error": "Action unavailable."}, 404)
         except ValueError as exc:
             return reply({"error": str(exc)}, 409)
+        except ModelError as exc:
+            return reply({"error": str(exc)}, 502)
         return reply({"ok": True})
 
     async def canonical_page(request):

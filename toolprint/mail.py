@@ -36,10 +36,27 @@ class MailStore:
                 attempt_id TEXT PRIMARY KEY, workspace TEXT NOT NULL, policy TEXT NOT NULL,
                 recipients TEXT NOT NULL, brief_hash TEXT NOT NULL, decision TEXT NOT NULL,
                 reason TEXT, decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS lecturer_workspace (
-                id INTEGER PRIMARY KEY CHECK(id=1), workspace TEXT NOT NULL, policy TEXT NOT NULL,
-                published_run TEXT)""")
-            db.execute("INSERT OR IGNORE INTO lecturer_workspace VALUES (1,'live',?,NULL)", (BASELINE,))
+            db.execute("""CREATE TABLE IF NOT EXISTS projects (
+                workspace TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                policy TEXT NOT NULL, published_run TEXT, active INTEGER NOT NULL DEFAULT 0,
+                setup_policy TEXT, policy_revision INTEGER NOT NULL DEFAULT 0)""")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(projects)")}
+            if "setup_policy" not in columns:
+                db.execute("ALTER TABLE projects ADD COLUMN setup_policy TEXT")
+            if "policy_revision" not in columns:
+                db.execute("ALTER TABLE projects ADD COLUMN policy_revision INTEGER NOT NULL DEFAULT 0")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS active_project ON projects(active) WHERE active=1")
+            legacy = db.execute("SELECT type FROM sqlite_master WHERE name='lecturer_workspace'").fetchone()
+            if legacy and legacy["type"] == "table":
+                db.execute("""INSERT INTO projects (workspace,name,policy,published_run,active)
+                    SELECT workspace,'Friday AWS lab',policy,published_run,1
+                    FROM lecturer_workspace WHERE id=1""")
+                db.execute("ALTER TABLE lecturer_workspace RENAME TO legacy_lecturer_workspace")
+            if not db.execute("SELECT 1 FROM projects WHERE active=1").fetchone():
+                db.execute("""INSERT INTO projects (workspace,name,policy,active)
+                    VALUES ('live','Friday AWS lab',?,1)""", (BASELINE,))
+            db.execute("""CREATE VIEW IF NOT EXISTS lecturer_workspace AS
+                SELECT 1 AS id, workspace, name, policy, published_run FROM projects WHERE active=1""")
             db.execute("""CREATE TABLE IF NOT EXISTS reports (
                 run_id TEXT PRIMARY KEY, workspace TEXT NOT NULL, rule TEXT NOT NULL,
                 report TEXT NOT NULL)""")
@@ -61,8 +78,19 @@ class MailStore:
 
     def live_scope(self):
         with self.connect() as db:
-            row = db.execute("SELECT workspace,policy FROM lecturer_workspace WHERE id=1").fetchone()
-        return Scope(row["workspace"], row["policy"])
+            row = db.execute("SELECT workspace,policy,setup_policy FROM projects WHERE active=1").fetchone()
+        setup = json.loads(row["setup_policy"]) if row["setup_policy"] else None
+        return Scope(row["workspace"], row["policy"],
+                     frozenset(setup["tools"]) if setup is not None else None,
+                     frozenset(setup["recipients"]) if setup is not None else None)
+
+    def apply_setup(self, workspace, revision, setup):
+        with self.connect() as db:
+            changed = db.execute("""UPDATE projects SET setup_policy=?, policy_revision=policy_revision+1
+                WHERE workspace=? AND active=1 AND policy_revision=?""",
+                                 (json.dumps(setup), workspace, revision))
+            if not changed.rowcount:
+                raise ValueError("Project access changed. Ask Mochi for a fresh recommendation.")
 
     def save_report(self, workspace, report):
         with self.connect() as db:
@@ -76,19 +104,42 @@ class MailStore:
                 ON r.workspace=w.workspace WHERE w.id=1 AND r.workspace=? AND r.run_id=? AND r.rule=?""",
                 (workspace, run, TA_RULE)).fetchone()
             if not row or recipient != TA:
-                raise ValueError("Verify the TA rule in the current workspace first.")
+                raise ValueError("Verify the TA rule in the current project first.")
             report = json.loads(row["report"])
             if (not report["passed"] or report["source_receipt"] != receipt
                     or len(report["checks"]) != 4 or any(c["status"] != "Passed" for c in report["checks"])):
                 raise ValueError("Publish requires four passing checks for this brief.")
-            db.execute("UPDATE lecturer_workspace SET policy=?, published_run=? WHERE id=1", (TA_ONLY, run))
+            db.execute("""UPDATE projects SET policy=?, published_run=?, policy_revision=policy_revision+1
+                WHERE active=1""", (TA_ONLY, run))
 
     def reset_workspace(self, workspace):
+        self.use_project(workspace, name=f"Friday lab rehearsal {uuid4().hex[:8]}")
+
+    def use_project(self, workspace, *, target=None, name=None):
         with self.connect() as db:
-            changed = db.execute("""UPDATE lecturer_workspace SET workspace=?, policy=?, published_run=NULL
-                WHERE id=1 AND workspace=?""", ("live/" + uuid4().hex, BASELINE, workspace))
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("UPDATE projects SET active=0 WHERE workspace=? AND active=1", (workspace,)).rowcount:
+                raise ValueError("The active project changed. Refresh and try again.")
+            if name is not None:
+                name = name.strip()
+                if not 1 <= len(name) <= 80:
+                    raise ValueError("Enter a project name of 1 to 80 characters.")
+                if db.execute("SELECT 1 FROM projects WHERE name=?", (name,)).fetchone():
+                    raise ValueError("Choose a different project name.")
+                db.execute("""INSERT INTO projects (workspace,name,policy,active) VALUES (?,?,?,1)""",
+                           ("live/" + uuid4().hex, name, BASELINE))
+            elif not db.execute("UPDATE projects SET active=1 WHERE workspace=?", (target,)).rowcount:
+                raise ValueError("Project unavailable.")
+
+    def set_preset(self, workspace, enabled):
+        policy = TA_ONLY if enabled else BASELINE
+        with self.connect() as db:
+            changed = db.execute("""UPDATE projects SET policy=?, policy_revision=policy_revision+1
+                WHERE workspace=? AND active=1 AND
+                (?=0 OR EXISTS (SELECT 1 FROM reports r WHERE r.run_id=projects.published_run
+                    AND r.workspace=projects.workspace AND r.rule=?))""", (policy, workspace, enabled, TA_RULE))
             if not changed.rowcount:
-                raise ValueError("This workspace was already reset.")
+                raise ValueError("Verify and publish the preset in the active project first.")
 
     def verification_scope(self, token: bytes) -> Scope | None:
         with self.connect() as db:

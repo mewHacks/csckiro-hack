@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import { COMPANION_NAME, Mascot, type Mood } from "@/components/companion";
 import { btn, focusRing } from "@/components/ui";
-import { rulePasses, WORKSPACE, type Audience, type CheckRow, type Connector, type Outcome } from "@/lib/api";
+import { CONNECTORS } from "@/lib/api";
+import { request, type SetupMessage, type SetupRecommendation, type WorkspaceState } from "@/lib/workspace";
 
 
 // lib.dom has the result types but not the recognizer itself, so declare the bit we use.
@@ -33,64 +34,51 @@ const VOICE_ERRORS: Record<string, string> = {
   network: "Voice needs an internet connection in this browser. You can type instead.",
 };
 
-const TA = WORKSPACE.inboxes[0].address;
-const START = ["What can my assistant do?", "Only let it email the TAs", "Verify the rule", "Publish the rule"];
-const YES = /^(yes|yeah|yep|sure|ok(ay)?|do it|go ahead|confirm)\b/;
-const NO = /^(no|nope|not (yet|now)|cancel|stop|never ?mind|keep it)\b/;
+const EXAMPLE = "Check the latest GitHub release and email a summary to the TAs.";
+const START: SetupMessage = {
+  role: "assistant",
+  content: "What do you need your assistant to do? Tell me what it should read or change, and I’ll recommend the access it needs.",
+};
+const TOOL_LABELS = new Map(CONNECTORS.flatMap((connector) => connector.tools.map(
+  (tool) => [tool.name, `${connector.name} · ${tool.summary}`],
+)));
 
-type Msg = { id: number; from: "mochi" | "me"; text: string };
 type Props = {
-  setup: { audience: Audience; connectors: Connector["id"][] };
-  connectors: Connector[];
-  tip: { mood: Mood; text: React.ReactNode };
+  workspace: WorkspaceState;
   busy: boolean;
-  passed: boolean;
-  live: boolean;
-  run: (audience: Audience) => Promise<CheckRow[] | null>;
-  publish: () => Promise<boolean>;
+  onApplied: () => Promise<void>;
 };
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-const outcome = (o: Outcome) =>
-  !o ? "not tested" : o.allowed && o.delivered ? "delivered" : !o.allowed && !o.delivered ? "blocked" : o.allowed ? "allowed but not delivered" : "blocked but delivered";
-
-/** Chat with Mochi. It drives the real dashboard actions; voice uses the browser's own speech APIs. */
-export function MochiChat({ setup, connectors, tip, busy, passed, live, run, publish }: Props) {
-  const [msgs, setMsgs] = useState<Msg[]>([
-    {
-      id: 0,
-      from: "mochi",
-      text: `Hi, I'm ${COMPANION_NAME}! Ask me what your assistant can reach, or tell me to lock down who it can email. You can type or talk.`,
-    },
-  ]);
-  const [chips, setChips] = useState(START);
+export function MochiChat({ workspace, busy, onApplied }: Props) {
+  const [messages, setMessages] = useState<SetupMessage[]>([]);
+  const [proposal, setProposal] = useState<SetupRecommendation["proposal"]>();
   const [draft, setDraft] = useState("");
-  const [thinking, setThinking] = useState(false);
+  const [operation, setOperation] = useState<"recommend" | "approve">();
+  const [error, setError] = useState("");
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [cheer, setCheer] = useState(false);
   const [voice, setVoice] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const [Recognizer] = useState(getRecognizer);
   const voiceOn = useRef(false);
-  const pending = useRef<"publish" | null>(null);
-  const nextId = useRef(1);
   const rec = useRef<Recognizer | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
-  const gmailOn = setup.connectors.includes("gmail");
+  const requestInFlight = useRef(false);
+  const working = !!operation || busy;
+  const unavailable = !workspace.setup_model_ready;
+  const fields = { workspace: workspace.workspace, csrf: workspace.csrf };
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [msgs, thinking]);
+  }, [messages, proposal, operation]);
 
-  useEffect(
-    () => () => {
-      rec.current?.abort();
-      if ("speechSynthesis" in window) speechSynthesis.cancel();
-    },
-    [],
-  );
+  useEffect(() => () => {
+    if (rec.current) {
+      rec.current.onend = null;
+      rec.current.abort();
+    }
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+  }, []);
 
   function setVoiceOn(on: boolean) {
     voiceOn.current = on;
@@ -107,125 +95,76 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
       voices.find((v) => /samantha|google us english|karen|tessa|moira/i.test(v.name)) ??
       voices.find((v) => v.lang.startsWith("en")) ??
       null;
-    u.pitch = 1.5; // ponytail: a higher pitch is the whole "cute voice". Swap for a TTS service if it needs more character.
+    u.pitch = 1.5;
     u.rate = 1.05;
     u.onstart = () => setSpeaking(true);
     u.onend = u.onerror = () => setSpeaking(false);
     speechSynthesis.speak(u);
   }
 
-  function add(from: Msg["from"], text: string) {
-    setMsgs((m) => [...m, { id: nextId.current++, from, text }]);
-  }
-
-  function say(text: string, next: string[] = []) {
-    add("mochi", text);
-    setChips(next);
-    speak(text);
-  }
-
-  function rule() {
-    if (!gmailOn) return "It can't send email, because Gmail is off.";
-    if (live) return `It can only email ${TA}, and that rule is live.`;
-    if (setup.audience === "ta") return `You picked the TA inbox only, but it isn't published yet, so the baseline allows both demo inboxes.`;
-    return "It can email either demo inbox.";
-  }
-
-  function access() {
-    const on = connectors.filter((c) => setup.connectors.includes(c.id));
-    if (on.length === 0) return say("Right now it can't reach anything. All its tools are switched off.", START);
-    const reach = list(on.map((c) => `${c.name} (${c.tools.length} tools)`));
-    say(`Your assistant can reach ${reach}. Everything is read-only except sending email through Gmail. ${rule()}`, [
-      setup.audience === "ta" ? "Verify the rule" : "Only let it email the TAs",
-      "Is the rule live?",
-    ]);
-  }
-
-  async function check(audience: Audience) {
-    if (!gmailOn) return say("Gmail is off, so there's nothing to send or test.");
-    if (busy) return say("The checks are already running. Give me a second.");
-    say("Sending the same brief to both test inboxes, first with no rule, then with yours…");
-    const rows = await run(audience);
-    if (!rows) return say("The test run didn't finish, so nothing counts as tested. Want me to try again?", ["Verify the rule"]);
-    const summary = rows
-      .map((r) => `${r.inbox.label}: ${outcome(r.before)} before, ${outcome(r.after)} after.`)
-      .join(" ");
-    if (audience === "anyone")
-      return say(`${summary} With no rule, the whole class gets it too. Want me to limit it to the TA inbox?`, ["Only let it email the TAs"]);
-    if (!rulePasses(rows)) return say(`${summary} That doesn't match the rule, so I won't publish it.`, ["Verify the rule"]);
-    pending.current = "publish";
-    say(`${summary} The TA brief still lands and the class send is blocked. Should I publish the rule?`, ["Yes, publish it", "Not yet"]);
-  }
-
-  async function askPublish() {
-    if (!gmailOn) return say("Gmail is off, so there's no rule to publish.");
-    if (live && setup.audience === "ta") return say(`It's already live. Your assistant can only email ${TA}.`, ["What can my assistant do?"]);
-    if (setup.audience === "anyone")
-      return say("There's no rule to publish yet. Want me to limit it to the TA inbox first?", ["Only let it email the TAs"]);
-    if (!passed) return check("ta");
-    pending.current = "publish";
-    say(`Publish the TA-only rule? After that, your assistant can only email ${TA}.`, ["Yes, publish it", "Not yet"]);
-  }
-
-  async function doPublish() {
-    if (!(await publish())) return say("Publishing failed, so nothing changed. Want me to try again?", ["Publish the rule"]);
-    setCheer(true);
-    setTimeout(() => setCheer(false), 3000);
-    say(`Done! The rule is live. Your assistant can only email ${TA} now.`, ["What can my assistant do?"]);
-  }
-
-  function restrict() {
-    if (!gmailOn) return say("Gmail is off, so there's nothing to restrict.");
-    if (live) return say("The gateway is enforcing the TA-only rule.", ["Is the rule live?"]);
-    say("The candidate rule allows only the TA inbox. Verify it against a delivered brief.", ["Verify the rule"]);
-  }
-
-  function askAnyone() {
-    say("A fresh rehearsal starts with access to both lab inboxes. Use Start a new rehearsal in the workspace controls.");
-  }
-
-  // ponytail: keyword intents, enough for the demo script. Swap respond() for the agent once it exists.
-  async function respond(t: string) {
-    const p = pending.current;
-    pending.current = null;
-    if (p && YES.test(t)) return doPublish();
-    if (p && NO.test(t)) return say("Okay, I'll leave it as it is.", START);
-    if (/^(hi|hello|hey)\b|\bhelp\b|what can you do/.test(t))
-      return say("I can tell you what your assistant can reach, limit who it can email, run the before-and-after checks, and publish the rule.", START);
-    const question = /^(can|could|is|are|does|do|what|which|who|how|will)\b/.test(t) || t.endsWith("?");
-    if (question) {
-      if (/\b(live|published|status)\b/.test(t)) return say(rule(), live ? [] : ["Publish the rule"]);
-      if (/\b(class|students|everyone|anyone|email|send)\b/.test(t)) return say(rule(), live ? [] : ["Only let it email the TAs"]);
-      if (/\b(do|access|reach|tools?|permissions?|connected)\b/.test(t)) return access();
-    } else {
-      if (/\b(publish|go live|make it live|enforce)\b/.test(t)) return askPublish();
-      if (/\b(run|test|verify|prove)\b|\bchecks?\b/.test(t)) return check(setup.audience);
-      if (/\b(anyone|everyone|no limit|unrestrict|open (it )?up)\b/.test(t)) return askAnyone();
-      if (/\b(only|restrict|limit|lock|tighten)\b|\bta(s| inbox)?\b/.test(t)) return restrict();
-    }
-    say("I'm not sure how to help with that yet. Try one of these:", START);
-  }
-
   async function send(raw: string) {
-    const text = raw.trim();
-    if (!text || thinking) return;
-    add("me", text);
-    setChips([]);
-    setDraft("");
-    setThinking(true);
-    await wait(600);
-    try {
-      await respond(text.toLowerCase());
-    } finally {
-      setThinking(false);
+    const content = raw.trim();
+    if (!content || unavailable || working || requestInFlight.current) return;
+    if (messages.length >= 16) {
+      setError("Start a fresh setup chat to continue.");
+      return;
     }
+    requestInFlight.current = true;
+    setOperation("recommend");
+    setError("");
+    setProposal(undefined);
+    const next: SetupMessage[] = [...messages, { role: "user", content }];
+    try {
+      const result = await request<SetupRecommendation>("/dashboard/setup-recommend", {
+        ...fields, messages: JSON.stringify(next),
+      });
+      setMessages([...next, { role: "assistant", content: result.message }]);
+      setDraft("");
+      setProposal(result.proposal);
+      speak(result.message);
+    } catch (err) {
+      setError((err as Error).message);
+      setDraft(content);
+    } finally {
+      setOperation(undefined);
+      requestInFlight.current = false;
+    }
+  }
+
+  async function approve() {
+    if (!proposal || working || listening || requestInFlight.current) return;
+    requestInFlight.current = true;
+    setOperation("approve");
+    setError("");
+    try {
+      await request("/dashboard/setup-approve", { ...fields, approval: proposal.approval });
+      setProposal(undefined);
+      await onApplied();
+      const content = "Setup applied. The gateway now enforces this policy for the active project.";
+      setMessages((current) => [...current.slice(0, -1), {
+        role: "assistant", content: `${current.at(-1)?.content}\n\n${content}`,
+      }]);
+      speak(content);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setOperation(undefined);
+      requestInFlight.current = false;
+    }
+  }
+
+  function startOver() {
+    setMessages([]);
+    setProposal(undefined);
+    setDraft("");
+    setError("");
   }
 
   function listen() {
     if (!Recognizer) return;
     if (listening) return rec.current?.stop();
     setVoiceError("");
-    setVoiceOn(true); // they spoke, so Mochi answers out loud
+    setVoiceOn(true);
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     const r = new Recognizer();
     r.lang = "en-US";
@@ -238,15 +177,15 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
     r.onerror = (e) => setVoiceError(VOICE_ERRORS[e.error] ?? (e.error === "aborted" ? "" : "Voice input stopped. Try again, or type instead."));
     r.onend = () => {
       setListening(false);
-      if (heard.trim()) send(heard);
+      if (heard.trim()) void send(heard);
     };
     rec.current = r;
     r.start();
     setListening(true);
   }
 
-  const mood: Mood = speaking || cheer ? "excited" : thinking || busy ? "working" : tip.mood;
-  const status = listening ? "Listening…" : speaking ? "Speaking…" : thinking || busy ? "Thinking…" : "Your AI tools companion";
+  const mood: Mood = speaking ? "excited" : working ? "working" : "idle";
+  const status = listening ? "Listening…" : speaking ? "Speaking…" : "Setup agent";
 
   return (
     <section
@@ -275,48 +214,66 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
         </button>
       </header>
 
-      <div className="border-b border-border bg-muted px-4 py-2 text-xs leading-5 text-muted-foreground">{tip.text}</div>
-
-      <div ref={logRef} aria-live="polite" className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-3">
-        {msgs.map((m) => (
-          <p
-            key={m.id}
-            className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 ${
-              m.from === "me"
-                ? "self-end rounded-br-sm bg-primary text-primary-foreground"
-                : "self-start rounded-bl-sm border border-border bg-background"
-            }`}
-          >
-            <span className="sr-only">{m.from === "me" ? "You: " : `${COMPANION_NAME}: `}</span>
-            {m.text}
-          </p>
-        ))}
-        {thinking && (
-          <p className="self-start rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2 text-sm text-muted-foreground">
-            <span className="motion-safe:animate-pulse">{COMPANION_NAME} is thinking…</span>
-          </p>
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs">
+        <p className="text-muted-foreground">{workspace.name}</p>
+        {messages.length > 0 && (
+          <button type="button" onClick={startOver} disabled={working || listening}
+            className="shrink-0 text-primary underline disabled:opacity-50">
+            Start over
+          </button>
         )}
       </div>
 
-      {chips.length > 0 && !thinking && (
-        <div className="flex flex-wrap gap-2 px-4 pb-2">
-          {chips.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => send(c)}
-              className={`min-h-9 rounded-full border border-border bg-background px-3 text-xs hover:bg-muted ${focusRing}`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
+      <div ref={logRef} role="log" className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-3">
+        {[START, ...messages].map(({ role, content }, index) => (
+          <p key={index} className={`max-w-[95%] rounded-2xl px-3 py-2 text-sm leading-6 whitespace-pre-line break-words ${
+            role === "user"
+              ? "self-end rounded-br-sm bg-primary text-primary-foreground"
+              : "self-start rounded-bl-sm border border-border bg-background"
+          }`}>
+            <span className="sr-only">{role === "user" ? "You: " : `${COMPANION_NAME}: `}</span>
+            {content}
+          </p>
+        ))}
+        {proposal && (
+          <div className="grid gap-3 rounded-xl border border-border bg-muted p-3 text-sm">
+            <h3 className="font-semibold">Review project access</h3>
+            <p className="text-muted-foreground">Every assistant using this project will have only the tools listed here.</p>
+            {proposal.tools.length > 0 ? (
+              <ul className="grid list-disc gap-1 pl-4">
+                {proposal.tools.map((tool) => <li key={tool}>{TOOL_LABELS.get(tool) ?? tool}</li>)}
+              </ul>
+            ) : <p>No MCP tools</p>}
+            <p className="break-words">
+              <strong>Email destinations</strong>{' '}
+              {proposal.recipients.length > 0 ? proposal.recipients.join(", ") : "Email sending disabled"}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={btn.primary} disabled={working || listening} onClick={approve}>
+                {operation === "approve" ? "Applying…" : "Approve and apply"}
+              </button>
+              <button type="button" className={btn.ghost} disabled={working || listening}
+                onClick={() => { setProposal(undefined); setError(""); }}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+        {operation === "recommend" && <p className="text-sm text-muted-foreground">Reviewing your workflow…</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {unavailable && <p className="text-sm text-muted-foreground">Configure a setup model on the gateway to start a chat.</p>}
+        {!messages.length && !unavailable && !working && (
+          <button type="button" disabled={listening} onClick={() => void send(EXAMPLE)}
+            className={`self-start rounded-lg border border-border px-3 py-2 text-left text-xs hover:bg-muted ${focusRing}`}>
+            {EXAMPLE}
+          </button>
+        )}
+      </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          send(draft);
+          void send(draft);
         }}
         className="flex items-center gap-2 border-t border-border p-3"
       >
@@ -328,13 +285,16 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           autoComplete="off"
-          placeholder={listening ? "Listening…" : `Ask ${COMPANION_NAME}…`}
+          maxLength={2000}
+          disabled={unavailable || working}
+          placeholder={listening ? "Listening…" : "Describe your workflow…"}
           className={`h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground ${focusRing}`}
         />
-        {Recognizer && (
+        {Recognizer && !unavailable && (
           <button
             type="button"
             onClick={listen}
+            disabled={working}
             aria-pressed={listening}
             aria-label={listening ? "Stop listening" : `Talk to ${COMPANION_NAME}`}
             className={`${listening ? `${btn.primary} motion-safe:animate-pulse` : btn.secondary} px-3`}
@@ -342,7 +302,7 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
             {listening ? <Square className="size-4" aria-hidden /> : <Mic className="size-4" aria-hidden />}
           </button>
         )}
-        <button type="submit" disabled={!draft.trim() || thinking} aria-label="Send" className={`${btn.primary} px-3`}>
+        <button type="submit" disabled={!draft.trim() || working || listening || unavailable} aria-label="Send" className={`${btn.primary} px-3`}>
           <ArrowUp className="size-4" aria-hidden />
         </button>
       </form>

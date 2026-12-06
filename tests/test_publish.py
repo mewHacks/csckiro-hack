@@ -1,4 +1,5 @@
 import json
+import sqlite3
 
 import httpx
 from starlette.testclient import TestClient
@@ -61,6 +62,22 @@ def test_dashboard_publication_and_persistence(tmp_path, monkeypatch):
         assert client.post("/dashboard/publish", data={**form, "run": "failed"}).status_code == 409
         page = client.post("/dashboard/publish", data=publish)
         assert page.status_code == 200 and client.get("/api/workspace").json()["policy"] == "ta_only"
+        # All sends use the same agent connection while the lecturer changes project settings.
+        assert client.post("/dashboard/preset", data={**form, "enabled": "off"}).is_success
+        assert not send(client, "class@lab.example")["isError"]
+        assert client.post("/dashboard/preset", data={**form, "enabled": "on"}).is_success
+        assert send(client, "class@lab.example")["isError"]
+        assert client.post("/dashboard/create-project", data={**form, "name": "Announcements"}).is_success
+        other = client.get("/api/workspace").json()
+        other_form = {"csrf": csrf, "workspace": other["workspace"]}
+        assert other["name"] == "Announcements" and other["published_run"] is None
+        assert other["report"] is None and not other["briefs"]
+        assert not send(client, "class@lab.example")["isError"]
+        assert client.post("/dashboard/preset", data={**form, "enabled": "off"}).status_code == 409
+        assert client.post("/dashboard/preset", data={**other_form, "enabled": "on"}).status_code == 409
+        assert client.post("/dashboard/use-project", data={**other_form, "target": "live"}).is_success
+        assert client.get("/api/workspace").json()["published_run"] == report["run_id"]
+        assert send(client, "class@lab.example")["isError"]
 
     with TestClient(create_app(), base_url="https://localhost:8000") as client:
         assert send(client, "class@lab.example")["isError"]
@@ -72,3 +89,16 @@ def test_dashboard_publication_and_persistence(tmp_path, monkeypatch):
         assert client.get("/api/inbox", params={"phase": "baseline", "run": report["run_id"]}).status_code == 404
         assert not send(client, "class@lab.example")["isError"]
         assert client.post("/dashboard/publish", data={**publish, "csrf": csrf}).status_code == 409
+
+
+def test_existing_active_configuration_becomes_first_project(tmp_path):
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE lecturer_workspace (id INTEGER, workspace TEXT, policy TEXT, published_run TEXT)")
+        db.execute("INSERT INTO lecturer_workspace VALUES (1, 'live/rehearsal', 'ta_only', 'original-run')")
+    for _ in range(2):
+        store = MailStore(path)
+        with store.connect() as db:
+            assert tuple(db.execute("SELECT workspace, name, policy, published_run FROM projects").fetchone()) == (
+                "live/rehearsal", "Friday AWS lab", "ta_only", "original-run")
+            assert db.execute("SELECT count(*) FROM projects WHERE active=1").fetchone()[0] == 1

@@ -18,13 +18,23 @@ export type Report = {
   checks: Check[];
   errors: { policy: string; error: string }[];
 };
+export type SetupPolicy = { tools: string[]; recipients: string[] };
+export type SetupMessage = { role: "user" | "assistant"; content: string };
+export type SetupRecommendation = {
+  message: string;
+  proposal?: SetupPolicy & { approval: string };
+};
 export type WorkspaceState = {
   csrf: string;
   workspace: string;
+  name: string;
+  projects: { workspace: string; name: string; policy: Phase; has_setup: number }[];
   policy: Phase;
   published_run: string | null;
   endpoint: string;
   tools: string[];
+  setup: SetupPolicy | null;
+  setup_model_ready: boolean;
   briefs: { receipt_id: string; subject: string }[];
   report: Report | null;
   activity: {

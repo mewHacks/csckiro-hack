@@ -42,6 +42,7 @@ def test_discovery_and_delivery(gateway):
     listing = rpc(client, "tools/list", {}).json()["result"]["tools"]
     assert {tool["name"] for tool in listing} == {
         "gmail_send", "github_read_release", "drive_read_lab_materials", "gmail_read_ta_thread",
+        "slack_read_lab_channel", "calendar_read_lab_schedule", "jira_read_lab_issues",
     }
     for tool in listing:
         if tool["name"] != "gmail_send":

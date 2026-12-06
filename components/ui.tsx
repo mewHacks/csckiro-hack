@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Copy, FileText, GitPullRequest, Mail, RotateCcw } from "lucide-react";
+import { CalendarDays, Check, ClipboardList, Copy, FileText, GitPullRequest, Mail, MessageSquare, RotateCcw } from "lucide-react";
 import type { ConnectorId, Tool } from "@/lib/api";
 
 const base =
@@ -24,7 +24,10 @@ export function Card({ className = "", ...props }: React.HTMLAttributes<HTMLElem
   return <section className={`rounded-xl border border-border bg-card p-5 ${className}`} {...props} />;
 }
 
-const ICONS = { github: GitPullRequest, drive: FileText, gmail: Mail } as const;
+const ICONS = {
+  github: GitPullRequest, drive: FileText, gmail: Mail,
+  slack: MessageSquare, calendar: CalendarDays, jira: ClipboardList,
+} as const;
 
 export function ConnectorIcon({ id }: { id: ConnectorId }) {
   const Icon = ICONS[id];
