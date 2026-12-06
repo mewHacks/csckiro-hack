@@ -45,3 +45,10 @@ next-env.d.ts
 
 # desktop companion
 desktop/node_modules
+
+# python gateway
+.venv/
+__pycache__/
+.pytest_cache/
+.demo/
+.env

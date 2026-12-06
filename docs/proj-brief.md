@@ -1,6 +1,6 @@
 Mochi Hackathon Project Brief
 
-Mochi helps people see what their AI assistant can do with connected tools, narrow access that goes beyond what they intended, and verify that their workflow still works. For the Sunway × Kiro hackathon, we’ll use GitHub, Drive, and Gmail to prepare an AWS lab release in Kiro Web, then show how Mochi limits who can receive the readiness brief.
+Mochi helps people see what their AI assistant can do with connected tools, narrow access that goes beyond what they intended, and verify that their workflow still works. For the Sunway × Kiro hackathon, we’ll use GitHub, Drive, and Gmail to prepare an AWS lab release with the demo agent, then show how Mochi limits who can receive the readiness brief.
 
 Problem
 
@@ -12,13 +12,13 @@ Mochi inventories tools exposed through its hosted MCP gateway. In a synthetic w
 
 User journey
 
-Connect. Select the preconfigured lab workspace in Mochi and add its remote MCP URL and scoped demo credential to Kiro Web. The three connectors sit behind that one URL.
+Connect. Select the preconfigured lab workspace in Mochi and configure the demo agent with its remote MCP URL and scoped demo credential. The three connectors sit behind that one URL.
 
-Check lab readiness. Ask Kiro to prepare Friday’s lab release using all three sources. It checks the GitHub PR and CI, compares the code changes with the Drive handout and TA notes, and reads the latest Gmail discussion.
+Check lab readiness. Ask the agent to prepare Friday’s lab release using all three sources. It checks the GitHub PR and CI, compares the code changes with the Drive handout and TA notes, and reads the latest Gmail discussion.
 
 Check whether Friday’s AWS lab is ready. Compare the latest GitHub changes and CI results with the Drive handout and the TA email thread. Send the TAs a readiness brief with anything they need to fix before class.
 
-CI is green, but the student handout still describes the old IAM setup, and a TA has already reported that students get stuck there. Kiro should flag the stale instructions and recommend fixing the handout before release.
+CI is green, but the student handout still describes the old IAM setup, and a TA has already reported that students get stuck there. The agent should flag the stale instructions and recommend fixing the handout before release.
 
 Expose the gap and choose a fix. The synthetic baseline delivers the same readiness brief to either inbox. The lecturer selects TA inbox only and reviews the exact approved recipient. GitHub, Drive, and Gmail reads stay available.
 
@@ -42,7 +42,7 @@ Delivered
 
 Gateway denies the call. The inbox stays empty.
 
-Show the gateway decision beside the fake inbox. Then publish the tested rule and have Kiro send the intended brief through the live demo route.
+Show the gateway decision beside the fake inbox. Then publish the tested rule and have the agent send the intended brief through the live demo route.
 
 Architecture and technical choices
 
@@ -66,12 +66,12 @@ Upstream connectors
 
 Use read-only GitHub and Drive tools against seeded test data. Use a Gmail-compatible connector for the synthetic TA thread and fake inbox. Expose only the fresh-send action for outbound mail so the destinations are visible in the request.
 
-Kiro’s scoped credential is only for the gateway and is configured through Kiro Web’s MCP settings. Each upstream connection uses separate authorization if needed. Any direct connector left enabled is outside Mochi’s enforcement.
+The demo agent uses a credential scoped to the gateway. Each upstream connection uses separate authorization if needed. Any direct connector left enabled is outside Mochi’s enforcement.
 
 Impact and scope
 
-The demo passes when Kiro identifies the stale IAM instructions using the three sources, the TA brief still lands, and the gateway records a denial for the class send with no corresponding delivery. The test proves a recipient restriction on the demo route, not that Mochi can classify everything the brief contains.
+The demo passes when the agent identifies the stale IAM instructions using the three sources, the TA brief still lands, and the gateway records a denial for the class send with no corresponding delivery. The test proves a recipient restriction on the demo route, not that Mochi can classify everything the brief contains.
 
 The first user is someone who can add a custom connector for themselves or their team. The product bet is that they can fix an overbroad permission and verify it without writing policy code. Compare that workflow against AgentWard, which already offers policy recommendations and tests.
 
-Build one hosted app, three preconfigured connector surfaces, and one recipient rule. Use Kiro Web as the primary demo client and Codex as the fallback. No live mail delivery, live-account OAuth onboarding, arbitrary connector registration, or native desktop app in the hackathon build.
+Build one hosted app, three preconfigured connector surfaces, and one recipient rule. Use Claude Desktop for the graphical demo once signed in, with Codex as the verified fallback. No live mail delivery, live-account OAuth onboarding, arbitrary connector registration, or native desktop app in the hackathon build.
