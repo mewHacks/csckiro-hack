@@ -1,6 +1,6 @@
-ToolPrint Hackathon Project Brief
+Mochi Hackathon Project Brief
 
-ToolPrint helps people see what their AI assistant can do with connected tools, narrow access that goes beyond what they intended, and verify that their workflow still works. For the Sunway × Kiro hackathon, we’ll use GitHub, Drive, and Gmail to prepare an AWS lab release in Kiro Web, then show how ToolPrint limits who can receive the readiness brief.
+Mochi helps people see what their AI assistant can do with connected tools, narrow access that goes beyond what they intended, and verify that their workflow still works. For the Sunway × Kiro hackathon, we’ll use GitHub, Drive, and Gmail to prepare an AWS lab release in Kiro Web, then show how Mochi limits who can receive the readiness brief.
 
 Problem
 
@@ -8,11 +8,11 @@ Connecting a tool answers “may this assistant use this app?” It doesn’t ne
 
 How it works
 
-ToolPrint inventories tools exposed through its hosted MCP gateway. In a synthetic workspace, it tests the user’s intended boundary against the baseline, proposes a narrower rule, and reruns the same checks. The dashboard shows both the gateway decision and what actually happened. The user can publish the tested rule for subsequent calls.
+Mochi inventories tools exposed through its hosted MCP gateway. In a synthetic workspace, it tests the user’s intended boundary against the baseline, proposes a narrower rule, and reruns the same checks. The dashboard shows both the gateway decision and what actually happened. The user can publish the tested rule for subsequent calls.
 
 User journey
 
-Connect. Select the preconfigured lab workspace in ToolPrint and add its remote MCP URL and scoped demo credential to Kiro Web. The three connectors sit behind that one URL.
+Connect. Select the preconfigured lab workspace in Mochi and add its remote MCP URL and scoped demo credential to Kiro Web. The three connectors sit behind that one URL.
 
 Check lab readiness. Ask Kiro to prepare Friday’s lab release using all three sources. It checks the GitHub PR and CI, compares the code changes with the Drive handout and TA notes, and reads the latest Gmail discussion.
 
@@ -66,11 +66,11 @@ Upstream connectors
 
 Use read-only GitHub and Drive tools against seeded test data. Use a Gmail-compatible connector for the synthetic TA thread and fake inbox. Expose only the fresh-send action for outbound mail so the destinations are visible in the request.
 
-Kiro’s scoped credential is only for the gateway and is configured through Kiro Web’s MCP settings. Each upstream connection uses separate authorization if needed. Any direct connector left enabled is outside ToolPrint’s enforcement.
+Kiro’s scoped credential is only for the gateway and is configured through Kiro Web’s MCP settings. Each upstream connection uses separate authorization if needed. Any direct connector left enabled is outside Mochi’s enforcement.
 
 Impact and scope
 
-The demo passes when Kiro identifies the stale IAM instructions using the three sources, the TA brief still lands, and the gateway records a denial for the class send with no corresponding delivery. The test proves a recipient restriction on the demo route, not that ToolPrint can classify everything the brief contains.
+The demo passes when Kiro identifies the stale IAM instructions using the three sources, the TA brief still lands, and the gateway records a denial for the class send with no corresponding delivery. The test proves a recipient restriction on the demo route, not that Mochi can classify everything the brief contains.
 
 The first user is someone who can add a custom connector for themselves or their team. The product bet is that they can fix an overbroad permission and verify it without writing policy code. Compare that workflow against AgentWard, which already offers policy recommendations and tests.
 
