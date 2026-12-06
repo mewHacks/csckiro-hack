@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": ".venv/bin/uvicorn mochi.app:create_app --factory --host 127.0.0.1 --port 18765",
     "lint": "eslint",
     "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lib/check.mjs"
@@ -16,7 +16,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
