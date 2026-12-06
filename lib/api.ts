@@ -1,4 +1,4 @@
-// Contract between the companion UI and the ToolPrint gateway.
+// Contract between the companion UI and the Mochi gateway.
 // ponytail: everything here is mocked in the browser so the UI demos on its own.
 // When the gateway lands, swap each async body for a fetch() to its route; keep the types.
 // This file has no imports so `node lib/check.mjs` can load it directly.

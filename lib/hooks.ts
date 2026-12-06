@@ -21,7 +21,7 @@ export const DEFAULT_SETUP: Setup = {
   published: null,
 };
 
-const KEY = "toolprint.setup";
+const KEY = "mochi.setup";
 const listeners = new Set<() => void>();
 
 function subscribe(fn: () => void) {

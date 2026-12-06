@@ -61,7 +61,7 @@ export function Brand() {
   return (
     <Link href="/" className={`flex items-center gap-2 rounded-lg font-semibold tracking-tight ${focusRing}`}>
       <Image src="/mascot.png" alt="" width={32} height={32} className="size-8" />
-      ToolPrint
+      Mochi
     </Link>
   );
 }
@@ -172,7 +172,7 @@ export function Choice({
 export function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm">
-      Couldn&apos;t reach the ToolPrint gateway.
+      Couldn&apos;t reach the Mochi gateway.
       <button type="button" onClick={onRetry} className={btn.secondary}>
         <RotateCcw className="size-4" aria-hidden /> Retry
       </button>

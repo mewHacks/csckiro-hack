@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const KEY = "mochi.setup";
 const TA = "ta-team@aws-lab.test";
 
-// ponytail: mirrors lib/api.ts; fetch from the ToolPrint gateway once it serves this
+// ponytail: mirrors lib/api.ts; fetch from the Mochi gateway once it serves this
 const CONNECTORS = [
   { id: "github", name: "GitHub", data: "Lab repo: PRs and CI runs", tools: ["list_pull_requests", "get_pull_request_diff", "get_ci_status"] },
   { id: "drive", name: "Google Drive", data: "Student handout and TA notes", tools: ["search_files", "read_document"] },
@@ -97,7 +97,7 @@ function setComposer() {
 }
 function renderStatus() {
   const n = setup.connectors.length;
-  $("#status").textContent = setup.onboarded ? `${n} tool${n === 1 ? "" : "s"} via ToolPrint` : "Getting to know you";
+  $("#status").textContent = setup.onboarded ? `${n} tool${n === 1 ? "" : "s"} connected` : "Getting to know you";
 }
 
 // A group of quick replies. Locks after one pick so the conversation can't fork.
@@ -220,7 +220,7 @@ async function finish() {
   await think(800);
   cheer();
   const email = has("gmail") ? (setup.audience === "ta" ? `, and I can only email ${TA}` : ", and I can email anyone") : "";
-  say(`All set! I reach ${names(setup.connectors)} through ToolPrint${email}.`, h("p", { class: "muted" }, "Change this anytime from the gear icon or the web dashboard."), dashboardButton());
+  say(`All set! I can reach ${names(setup.connectors)}${email}.`, h("p", { class: "muted" }, "Change this anytime from the gear icon or the web dashboard."), dashboardButton());
   await think(500);
   say("Want to try it?", chips([["Is Friday's AWS lab ready?", "Is Friday's AWS lab ready?"]], (text) => onUser(text)));
 }
@@ -291,13 +291,13 @@ function offerBrief() {
 function blockedSend() {
   if (setup.audience === "ta") {
     return say(
-      h("p", {}, "I can't. ToolPrint only lets me email ", h("code", {}, TA), ", so the gateway would deny a class-wide send."),
+      h("p", {}, "I can't. My rule only lets me email ", h("code", {}, TA), ", so the gateway would deny a class-wide send."),
       h("p", { class: "muted" }, "If that's wrong, change the rule in the web dashboard."),
       dashboardButton(),
     );
   }
   say(
-    "ToolPrint isn't limiting who I can email, so I could. Want me to stick to the TA inbox instead?",
+    "Nothing is limiting who I can email, so I could. Want me to stick to the TA inbox instead?",
     chips([["Only email the TA inbox", "ta"]], (value, label) => {
       me(label);
       save({ audience: value });

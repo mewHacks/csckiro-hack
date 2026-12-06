@@ -5,7 +5,7 @@ const path = require("node:path");
 // ponytail: shares the web app's mascot files; copy into desktop/ when packaging
 const ASSETS = path.join(__dirname, "..", "public");
 const PRELOAD = path.join(__dirname, "preload.js");
-const DASHBOARD_URL = process.env.TOOLPRINT_URL || "http://localhost:3000/dashboard";
+const DASHBOARD_URL = process.env.MOCHI_URL || "http://localhost:3000/dashboard";
 const SHORTCUT = "CommandOrControl+Shift+Space";
 const MASCOT_SIZE = 128;
 const PANEL = { width: 380, height: 580 };

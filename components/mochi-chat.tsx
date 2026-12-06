@@ -249,7 +249,7 @@ export function MochiChat({ setup, connectors, tip, busy, passed, live, run, pub
   }
 
   const mood: Mood = speaking || cheer ? "excited" : thinking || busy ? "working" : tip.mood;
-  const status = listening ? "Listening…" : speaking ? "Speaking…" : thinking || busy ? "Thinking…" : "Your ToolPrint companion";
+  const status = listening ? "Listening…" : speaking ? "Speaking…" : thinking || busy ? "Thinking…" : "Your AI tools companion";
 
   return (
     <section

@@ -131,7 +131,7 @@ export default function Onboarding() {
 
         {step === "welcome" && (
           <div className="flex flex-col items-center gap-3">
-            <h1 className="sr-only">Set up ToolPrint</h1>
+            <h1 className="sr-only">Set up Mochi</h1>
             <div className="flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => go("workflow")} className={btn.primary}>
                 Get started <ArrowRight className="size-4" aria-hidden />
@@ -338,7 +338,7 @@ export default function Onboarding() {
             <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
               <TriangleExclamationPoint className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
               <span>
-                Turn off any direct GitHub, Drive or Gmail connectors in your assistant. ToolPrint can only enforce rules on
+                Turn off any direct GitHub, Drive or Gmail connectors in your assistant. Mochi can only enforce rules on
                 calls that go through it.
               </span>
             </p>
@@ -394,19 +394,19 @@ function ClientSteps({ client, url }: { client: Client; url: string }) {
       <div className="flex flex-col gap-2 text-sm">
         <p>
           Add this to <code className="font-mono">~/.codex/config.toml</code>, then set{" "}
-          <code className="font-mono">TOOLPRINT_TOKEN</code> to the credential.
+          <code className="font-mono">MOCHI_TOKEN</code> to the credential.
         </p>
-        <CodeBlock label="Codex config" code={`[mcp_servers.toolprint]\nurl = "${url}"\nbearer_token_env_var = "TOOLPRINT_TOKEN"`} />
+        <CodeBlock label="Codex config" code={`[mcp_servers.mochi]\nurl = "${url}"\nbearer_token_env_var = "MOCHI_TOKEN"`} />
       </div>
     );
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>
-        With <code className="font-mono">TOOLPRINT_TOKEN</code> set to the credential, run:
+        With <code className="font-mono">MOCHI_TOKEN</code> set to the credential, run:
       </p>
       <CodeBlock
         label="Claude Code command"
-        code={`claude mcp add --transport http toolprint ${url} \\\n  --header "Authorization: Bearer $TOOLPRINT_TOKEN"`}
+        code={`claude mcp add --transport http mochi ${url} \\\n  --header "Authorization: Bearer $MOCHI_TOKEN"`}
       />
     </div>
   );

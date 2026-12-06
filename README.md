@@ -1,6 +1,6 @@
-# ToolPrint
+# Mochi
 
-ToolPrint shows what your AI assistant can do with its connected tools, lets you narrow that access, and proves the workflow still works afterwards. See [docs/proj-brief.md](docs/proj-brief.md).
+Mochi shows what your AI assistant can do with its connected tools, lets you narrow that access, and proves the workflow still works afterwards. See [docs/proj-brief.md](docs/proj-brief.md).
 
 ## Run it
 
@@ -34,7 +34,7 @@ Mochi is a floating mascot that stays on your desktop. Click it, or press ⌘⇧
 ```bash
 cd desktop
 npm install
-npm start        # set TOOLPRINT_URL to point "Open web dashboard" somewhere other than localhost:3000
+npm start        # set MOCHI_URL to point "Open web dashboard" somewhere other than localhost:3000
 ```
 
 This build is UI only: Mochi's replies are canned. Swap `agentReply()` in `desktop/src/panel.js` for the real agent.

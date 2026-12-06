@@ -138,7 +138,7 @@ export default function Dashboard() {
                 <CopyField label="MCP server URL" value={`${window.location.origin}/mcp`} />
                 <CopyField label="Scoped credential" value={WORKSPACE.credential} secret />
                 <p className="text-xs text-muted-foreground">
-                  This credential only works on the ToolPrint gateway. Each upstream tool keeps its own authorisation.
+                  This credential only works on the Mochi gateway. Each upstream tool keeps its own authorisation.
                 </p>
               </div>
             </details>
@@ -321,7 +321,7 @@ function mochiSays(s: { setup: Setup; gmailOn: boolean; live: boolean; running: 
 } {
   if (s.running) return { mood: "working", text: "Sending the same brief to both inboxes, with and without the rule…" };
   if (s.setup.connectors.length === 0)
-    return { mood: "idle", text: "No tools are connected, so your assistant can't reach anything through ToolPrint." };
+    return { mood: "idle", text: "No tools are connected, so your assistant can't reach anything through Mochi." };
   if (!s.gmailOn) return { mood: "idle", text: "Gmail is off, so your assistant can only read. There's nothing to restrict." };
   if (s.live && s.setup.audience === "ta")
     return {
