@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Mic, Square, Volume2, VolumeX } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, LockKeyhole, Mic, Square } from "lucide-react";
 import { COMPANION_NAME, Mascot, type Mood } from "@/components/companion";
-import { btn, focusRing } from "@/components/ui";
+import { btn, ConnectorIcon, focusRing } from "@/components/ui";
 import { CONNECTORS } from "@/lib/api";
-import { request, type SetupMessage, type SetupRecommendation, type WorkspaceState } from "@/lib/workspace";
+import { request, type SetupMessage, type SetupPolicy, type SetupRecommendation, type WorkspaceState } from "@/lib/workspace";
 
 
 // lib.dom has the result types but not the recognizer itself, so declare the bit we use.
 type Recognizer = {
   lang: string;
   interimResults: boolean;
+  continuous: boolean;
   start(): void;
   stop(): void;
   abort(): void;
@@ -34,22 +35,65 @@ const VOICE_ERRORS: Record<string, string> = {
   network: "Voice needs an internet connection in this browser. You can type instead.",
 };
 
-const EXAMPLE = "Check the latest GitHub release and email a summary to the TAs.";
+const EXAMPLE = "Create a preset called Lab release. Read GitHub and send Gmail only to tas@lab.example.";
 const START: SetupMessage = {
   role: "assistant",
-  content: "What do you need your assistant to do? Tell me what it should read or change, and I’ll recommend the access it needs.",
+  content: "Tell me what you want your preset to do. For a new preset, give it a name and tell me which tools and permissions it needs.",
 };
-const TOOL_LABELS = new Map(CONNECTORS.flatMap((connector) => connector.tools.map(
-  (tool) => [tool.name, `${connector.name} · ${tool.summary}`],
-)));
+
+export function PresetAccessCards({ setup, repository }: { setup: SetupPolicy; repository: string }) {
+  const connectors = CONNECTORS.filter(connector => connector.tools.some(tool => setup.tools.includes(tool.name)));
+  return connectors.length ? (
+    <div className="grid min-w-0 gap-2.5">
+      {connectors.map(connector => {
+        const allowed = connector.tools.filter(tool =>
+          setup.tools.includes(tool.name) && (tool.access !== "send" || setup.recipients.length > 0));
+        const canSend = allowed.some(tool => tool.access === "send");
+        const blocked = connector.tools.filter(tool => !allowed.includes(tool)).map(tool => tool.summary);
+        if (canSend) blocked.push("Send to other addresses");
+        if (connector.id === "github") blocked.push("Access other repositories", "Write to GitHub");
+        return <details key={connector.id} className="group min-w-0 rounded-xl border border-border bg-card open:border-primary/30">
+          <summary className={`flex min-w-0 cursor-pointer list-none items-center gap-3 rounded-xl p-3 transition-colors hover:bg-muted/70 [&::-webkit-details-marker]:hidden ${focusRing}`}>
+            <ConnectorIcon id={connector.id} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{connector.name} MCP</span>
+              <span className="block text-xs text-muted-foreground wrap-anywhere">
+                {connector.id === "github" ? repository : canSend ? `${setup.recipients.length} approved recipient${setup.recipients.length === 1 ? "" : "s"}` : allowed.length ? "Read only" : "No actions allowed"}
+              </span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="grid gap-3 border-t border-border p-3 text-sm">
+            <div className="rounded-lg bg-success/8 px-3 py-2.5">
+              <p className="flex items-center gap-2 font-semibold text-success"><Check className="size-4" aria-hidden /> Allowed</p>
+              {allowed.length ? <ul className="mt-1 grid gap-1 pl-6">
+                {allowed.map(tool => <li key={tool.name}>{tool.summary}</li>)}
+                {canSend && <li className="text-muted-foreground wrap-anywhere">To, CC and BCC · {setup.recipients.join(", ")}</li>}
+              </ul> : <p className="mt-1 pl-6 text-muted-foreground">None</p>}
+            </div>
+            <div className="rounded-lg bg-danger/8 px-3 py-2.5">
+              <p className="flex items-center gap-2 font-semibold text-danger"><LockKeyhole className="size-4" aria-hidden /> Blocked</p>
+              <ul className="mt-1 grid gap-1 pl-6">
+                {blocked.length ? blocked.map(rule => <li key={rule}>{rule}</li>) :
+                  <li>Actions outside the listed tools</li>}
+              </ul>
+            </div>
+          </div>
+        </details>;
+      })}
+    </div>
+  ) : <p>No MCP tools enabled</p>;
+}
 
 type Props = {
   workspace: WorkspaceState;
   busy: boolean;
+  open: boolean;
+  creatingPreset: boolean;
   onApplied: () => Promise<void>;
 };
 
-export function MochiChat({ workspace, busy, onApplied }: Props) {
+export function MochiChat({ workspace, busy, open, creatingPreset, onApplied }: Props) {
   const [messages, setMessages] = useState<SetupMessage[]>([]);
   const [proposal, setProposal] = useState<SetupRecommendation["proposal"]>();
   const [draft, setDraft] = useState("");
@@ -57,12 +101,13 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
   const [error, setError] = useState("");
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [voice, setVoice] = useState(false);
+  const [language, setLanguage] = useState("en-MY");
   const [voiceError, setVoiceError] = useState("");
-  const [Recognizer] = useState(getRecognizer);
-  const voiceOn = useRef(false);
   const rec = useRef<Recognizer | null>(null);
+  const usedDictation = useRef(false);
+  const isOpen = useRef(open);
   const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const requestInFlight = useRef(false);
   const working = !!operation || busy;
   const unavailable = !workspace.setup_model_ready;
@@ -70,41 +115,44 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [messages, proposal, operation]);
+  }, [messages, proposal, operation, open]);
+
+  useEffect(() => {
+    isOpen.current = open;
+    if (open) inputRef.current?.focus();
+    else {
+      rec.current?.stop();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+  }, [open]);
 
   useEffect(() => () => {
     if (rec.current) {
+      rec.current.onresult = null;
+      rec.current.onerror = null;
       rec.current.onend = null;
       rec.current.abort();
     }
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
-  function setVoiceOn(on: boolean) {
-    voiceOn.current = on;
-    setVoice(on);
-    if (!on && "speechSynthesis" in window) speechSynthesis.cancel();
-  }
-
-  function speak(text: string) {
-    if (!voiceOn.current || !("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replaceAll("@", " at "));
-    const voices = speechSynthesis.getVoices();
-    u.voice =
-      voices.find((v) => /samantha|google us english|karen|tessa|moira/i.test(v.name)) ??
-      voices.find((v) => v.lang.startsWith("en")) ??
-      null;
-    u.pitch = 1.5;
-    u.rate = 1.05;
-    u.onstart = () => setSpeaking(true);
-    u.onend = u.onerror = () => setSpeaking(false);
-    speechSynthesis.speak(u);
+  function readReply(text: string) {
+    if (!isOpen.current || !("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) return;
+    const reply = new SpeechSynthesisUtterance(text);
+    reply.lang = language;
+    reply.onend = reply.onerror = () => setSpeaking(false);
+    try {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(reply);
+      setSpeaking(true);
+    } catch {
+      setSpeaking(false);
+    }
   }
 
   async function send(raw: string) {
     const content = raw.trim();
-    if (!content || unavailable || working || requestInFlight.current) return;
+    if (!content || unavailable || working || listening || requestInFlight.current) return;
     if (messages.length >= 16) {
       setError("Start a fresh setup chat to continue.");
       return;
@@ -116,12 +164,13 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
     const next: SetupMessage[] = [...messages, { role: "user", content }];
     try {
       const result = await request<SetupRecommendation>("/dashboard/setup-recommend", {
-        ...fields, messages: JSON.stringify(next),
+        ...fields, messages: JSON.stringify(next), ...(creatingPreset ? { intent: "new-preset" } : {}),
       });
       setMessages([...next, { role: "assistant", content: result.message }]);
       setDraft("");
       setProposal(result.proposal);
-      speak(result.message);
+      if (usedDictation.current) readReply(result.message);
+      usedDictation.current = false;
     } catch (err) {
       setError((err as Error).message);
       setDraft(content);
@@ -140,11 +189,10 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
       await request("/dashboard/setup-approve", { ...fields, approval: proposal.approval });
       setProposal(undefined);
       await onApplied();
-      const content = "Setup applied. The gateway now enforces this policy for the active project.";
+      const content = "Preset applied. The gateway now uses these permissions.";
       setMessages((current) => [...current.slice(0, -1), {
         role: "assistant", content: `${current.at(-1)?.content}\n\n${content}`,
       }]);
-      speak(content);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -158,39 +206,52 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
     setProposal(undefined);
     setDraft("");
     setError("");
+    setVoiceError("");
+    usedDictation.current = false;
   }
 
   function listen() {
-    if (!Recognizer) return;
     if (listening) return rec.current?.stop();
+    const Recognizer = getRecognizer();
+    if (!Recognizer) {
+      setVoiceError("Voice input is unavailable in this browser. Type your request instead.");
+      return;
+    }
     setVoiceError("");
-    setVoiceOn(true);
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeaking(false);
     const r = new Recognizer();
-    r.lang = "en-US";
+    r.lang = language;
     r.interimResults = true;
-    let heard = "";
+    r.continuous = true;
+    const prefix = draft.trim();
     r.onresult = (e) => {
-      heard = Array.from(e.results, (res) => res[0].transcript).join("");
-      setDraft(heard);
+      const heard = Array.from(e.results, (res) => res[0].transcript).join("").trim();
+      if (heard) usedDictation.current = true;
+      setDraft([prefix, heard].filter(Boolean).join(" ").slice(0, 2000));
     };
     r.onerror = (e) => setVoiceError(VOICE_ERRORS[e.error] ?? (e.error === "aborted" ? "" : "Voice input stopped. Try again, or type instead."));
     r.onend = () => {
+      rec.current = null;
       setListening(false);
-      if (heard.trim()) void send(heard);
     };
     rec.current = r;
-    r.start();
-    setListening(true);
+    try {
+      r.start();
+      setListening(true);
+    } catch {
+      rec.current = null;
+      setVoiceError("Could not start the microphone. Try again or type your request.");
+    }
   }
 
-  const mood: Mood = speaking ? "excited" : working ? "working" : "idle";
-  const status = listening ? "Listening…" : speaking ? "Speaking…" : "Setup agent";
+  const mood: Mood = working || listening ? "working" : "idle";
+  const status = listening ? "Listening…" : speaking && open ? "Reading reply…" : "Setup agent";
 
   return (
     <section
       aria-label={`Chat with ${COMPANION_NAME}`}
-      className="flex h-[36rem] flex-col overflow-hidden rounded-xl border border-border bg-card lg:h-[calc(100dvh-3rem)]"
+      className="flex h-[min(34rem,calc(100dvh_-_6rem))] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl"
     >
       <header className="flex items-center gap-3 border-b border-border px-4 py-3">
         <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent">
@@ -202,30 +263,20 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
             {status}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setVoiceOn(!voice)}
-          aria-pressed={voice}
-          aria-label={voice ? `Mute ${COMPANION_NAME}'s voice` : `Let ${COMPANION_NAME} speak replies`}
-          title={voice ? "Voice replies on" : "Voice replies off"}
-          className={btn.ghost}
-        >
-          {voice ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
-        </button>
       </header>
 
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs">
-        <p className="text-muted-foreground">{workspace.name}</p>
+        <p className="text-muted-foreground">{creatingPreset ? "New preset" : workspace.name}</p>
         {messages.length > 0 && (
           <button type="button" onClick={startOver} disabled={working || listening}
             className="shrink-0 text-primary underline disabled:opacity-50">
-            Start over
+            Reset chat
           </button>
         )}
       </div>
 
       <div ref={logRef} role="log" className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-3">
-        {[START, ...messages].map(({ role, content }, index) => (
+        {[creatingPreset ? { ...START, content: "Name your new preset and describe the tools and permissions you need." } : START, ...messages].map(({ role, content }, index) => (
           <p key={index} className={`max-w-[95%] rounded-2xl px-3 py-2 text-sm leading-6 whitespace-pre-line break-words ${
             role === "user"
               ? "self-end rounded-br-sm bg-primary text-primary-foreground"
@@ -237,20 +288,11 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
         ))}
         {proposal && (
           <div className="grid gap-3 rounded-xl border border-border bg-muted p-3 text-sm">
-            <h3 className="font-semibold">Review project access</h3>
-            <p className="text-muted-foreground">Every assistant using this project will have only the tools listed here.</p>
-            {proposal.tools.length > 0 ? (
-              <ul className="grid list-disc gap-1 pl-4">
-                {proposal.tools.map((tool) => <li key={tool}>{TOOL_LABELS.get(tool) ?? tool}</li>)}
-              </ul>
-            ) : <p>No MCP tools</p>}
-            <p className="break-words">
-              <strong>Email destinations</strong>{' '}
-              {proposal.recipients.length > 0 ? proposal.recipients.join(", ") : "Email sending disabled"}
-            </p>
+            <h3 className="font-semibold">Preset draft · {proposal.preset_name ?? workspace.name}</h3>
+            <PresetAccessCards setup={proposal} repository={workspace.github_repository} />
             <div className="flex flex-wrap gap-2">
               <button type="button" className={btn.primary} disabled={working || listening} onClick={approve}>
-                {operation === "approve" ? "Applying…" : "Approve and apply"}
+                {operation === "approve" ? "Applying…" : proposal.preset_name ? "Save and activate preset" : "Approve and apply"}
               </button>
               <button type="button" className={btn.ghost} disabled={working || listening}
                 onClick={() => { setProposal(undefined); setError(""); }}>
@@ -281,41 +323,52 @@ export function MochiChat({ workspace, busy, onApplied }: Props) {
           Message {COMPANION_NAME}
         </label>
         <input
+          ref={inputRef}
           id="mochi-input"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           autoComplete="off"
           maxLength={2000}
-          disabled={unavailable || working}
+          disabled={working || listening}
           placeholder={listening ? "Listening…" : "Describe your workflow…"}
           className={`h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground ${focusRing}`}
         />
-        {Recognizer && !unavailable && (
-          <button
+        <button
             type="button"
             onClick={listen}
             disabled={working}
             aria-pressed={listening}
-            aria-label={listening ? "Stop listening" : `Talk to ${COMPANION_NAME}`}
+            aria-label={listening ? "Stop dictation" : "Dictate a preset request"}
+            title={listening ? "Stop dictation" : "Dictate a preset request"}
             className={`${listening ? `${btn.primary} motion-safe:animate-pulse` : btn.secondary} px-3`}
           >
             {listening ? <Square className="size-4" aria-hidden /> : <Mic className="size-4" aria-hidden />}
-          </button>
-        )}
+        </button>
         <button type="submit" disabled={!draft.trim() || working || listening || unavailable} aria-label="Send" className={`${btn.primary} px-3`}>
           <ArrowUp className="size-4" aria-hidden />
         </button>
       </form>
+      <div className="flex items-center justify-between gap-2 px-4 pb-2 text-xs">
+        <label className="flex items-center gap-2 text-muted-foreground">
+          Voice language
+          <select value={language} onChange={e => setLanguage(e.target.value)} disabled={listening || working}
+            className={`rounded border border-border bg-background px-1.5 py-1 ${focusRing}`}>
+            <option value="en-MY">English</option>
+            <option value="zh-CN">中文</option>
+            <option value="ms-MY">Bahasa Melayu</option>
+          </select>
+        </label>
+        {speaking && <button type="button" className="font-medium text-primary underline"
+          onClick={() => { window.speechSynthesis.cancel(); setSpeaking(false); }}>Stop reading</button>}
+      </div>
       {voiceError ? (
         <p role="alert" className="px-4 pb-3 text-xs text-danger">
           {voiceError}
         </p>
       ) : (
-        Recognizer && (
-          <p className="px-4 pb-3 text-xs text-muted-foreground">
-            Voice uses your browser&apos;s speech recognition, which may send audio to its provider.
-          </p>
-        )
+        <p className="px-4 pb-3 text-xs text-muted-foreground">
+          Review the transcript before sending. Your browser may send audio to its speech provider.
+        </p>
       )}
     </section>
   );

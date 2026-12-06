@@ -22,19 +22,20 @@ export type SetupPolicy = { tools: string[]; recipients: string[] };
 export type SetupMessage = { role: "user" | "assistant"; content: string };
 export type SetupRecommendation = {
   message: string;
-  proposal?: SetupPolicy & { approval: string };
+  proposal?: SetupPolicy & { approval: string; preset_name?: string };
 };
 export type WorkspaceState = {
   csrf: string;
   workspace: string;
   name: string;
-  projects: { workspace: string; name: string; policy: Phase; has_setup: number }[];
+  projects: { workspace: string; name: string; policy: Phase; setup: SetupPolicy | null }[];
   policy: Phase;
   published_run: string | null;
   endpoint: string;
   tools: string[];
   setup: SetupPolicy | null;
   setup_model_ready: boolean;
+  github_repository: string;
   briefs: { receipt_id: string; subject: string }[];
   report: Report | null;
   activity: {

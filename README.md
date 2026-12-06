@@ -43,6 +43,8 @@ If you’re upgrading an existing demo, update the gateway and client settings t
 
 Set `MOCHI_SETUP_MODEL` to a Chat Completions model that supports JSON mode. Set `MOCHI_SETUP_API_KEY` or `OPENAI_API_KEY` in the gateway environment. The default API base is `https://api.openai.com/v1`. Set `MOCHI_SETUP_API_BASE` to use an OpenAI-compatible service, including a local service that omits authentication. The model receives the setup conversation, tool descriptions, and available synthetic recipient addresses.
 
+Restart the gateway after setting the model and key. In **Presets → New preset with Mochi**, type or dictate the preset name, tools, and restrictions. Review the transcript before sending it. The browser handles dictation and reads replies aloud for dictated requests. The setup model recommends permissions only for connectors and resources available in the demo workspace.
+
 1. Tell Mochi what the assistant should do. For example, ask it to check the latest GitHub release and email a summary to the TAs. Answer any follow-up questions.
 2. Review the proposed tools and email destinations. Click **Approve and apply** to replace the active project’s workflow policy. You can also ask for changes or dismiss the proposal.
 3. Run the workflow in your connected assistant. The gateway lists the approved tools and rejects direct calls to excluded tools on subsequent requests. A client that caches tools may need to refresh its list to show the new access.

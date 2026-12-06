@@ -84,8 +84,19 @@ class MailStore:
                      frozenset(setup["tools"]) if setup is not None else None,
                      frozenset(setup["recipients"]) if setup is not None else None)
 
-    def apply_setup(self, workspace, revision, setup):
+    def apply_setup(self, workspace, revision, setup, *, name=None):
         with self.connect() as db:
+            if name is not None:
+                db.execute("BEGIN IMMEDIATE")
+                if db.execute("SELECT 1 FROM projects WHERE name=?", (name,)).fetchone():
+                    raise ValueError("A preset already uses that name. Ask Mochi for a different name.")
+                changed = db.execute("""UPDATE projects SET active=0, policy_revision=policy_revision+1
+                    WHERE workspace=? AND active=1 AND policy_revision=?""", (workspace, revision))
+                if not changed.rowcount:
+                    raise ValueError("Project access changed. Ask Mochi for a fresh recommendation.")
+                db.execute("""INSERT INTO projects (workspace,name,policy,active,setup_policy)
+                    VALUES (?,?,?,1,?)""", ("live/" + uuid4().hex, name, BASELINE, json.dumps(setup)))
+                return
             changed = db.execute("""UPDATE projects SET setup_policy=?, policy_revision=policy_revision+1
                 WHERE workspace=? AND active=1 AND policy_revision=?""",
                                  (json.dumps(setup), workspace, revision))

@@ -14,6 +14,7 @@ from starlette.staticfiles import StaticFiles
 
 from mochi.policy import BASELINE, CLASS, TA, TA_ONLY
 from mochi.setup_agent import ModelError, model_settings, parse_messages, recommend
+from mochi.lab import github_repository
 from mochi.verify import verify_brief
 
 
@@ -32,7 +33,7 @@ def create_dashboard(store, gateway, endpoint, operator):
             db.execute("BEGIN")
             state = db.execute("SELECT * FROM projects WHERE active=1").fetchone()
             ws = state["workspace"]
-            projects = db.execute("""SELECT workspace, name, policy, setup_policy IS NOT NULL AS has_setup
+            projects = db.execute("""SELECT workspace, name, policy, setup_policy
                 FROM projects ORDER BY name""").fetchall()
             briefs = db.execute("""SELECT receipt_id, subject FROM deliveries WHERE workspace=?
                 AND recipient=? ORDER BY rowid DESC""", (ws, TA)).fetchall()
@@ -43,10 +44,14 @@ def create_dashboard(store, gateway, endpoint, operator):
                 FROM decisions d WHERE workspace=? ORDER BY rowid DESC LIMIT 8""", (ws,)).fetchall()
         setup = json.loads(state["setup_policy"]) if state["setup_policy"] else None
         return reply({"csrf": request.session["csrf"], "workspace": ws, "policy": state["policy"],
-                      "name": state["name"], "projects": [dict(p) for p in projects],
+                      "name": state["name"], "projects": [{
+                          "workspace": p["workspace"], "name": p["name"], "policy": p["policy"],
+                          "setup": json.loads(p["setup_policy"]) if p["setup_policy"] else None,
+                      } for p in projects],
                       "published_run": state["published_run"], "endpoint": endpoint,
                       "tools": [t.name for t in tools if setup is None or t.name in setup["tools"]],
                       "setup": setup, "setup_model_ready": model_settings() is not None,
+                      "github_repository": github_repository(),
                       "briefs": [dict(b) for b in briefs],
                       "report": json.loads(row["report"]) if row else None,
                       "activity": [{**a, "recipients": json.loads(a["recipients"])} for a in activity]})
@@ -92,11 +97,13 @@ def create_dashboard(store, gateway, endpoint, operator):
             raise ValueError("The active project changed. Refresh the dashboard.")
         catalog = {tool.name: tool.description for tool in await gateway.catalog()}
         addresses = [TA] if state["policy"] == TA_ONLY else [TA, CLASS]
-        result = await recommend(settings, messages, catalog, addresses)
+        result = await recommend(settings, messages, catalog, addresses,
+                                 creating_preset=form.get("intent") == "new-preset")
         if proposal := result.get("proposal"):
+            setup = {key: proposal[key] for key in ("tools", "recipients")}
             proposal["approval"] = approvals.dumps({
                 "workspace": ws, "session": csrf, "revision": state["policy_revision"],
-                "setup": dict(proposal),
+                "setup": setup, "preset_name": proposal.get("preset_name"),
             })
         return reply(result)
 
@@ -107,7 +114,7 @@ def create_dashboard(store, gateway, endpoint, operator):
             raise ValueError("This recommendation expired or is invalid. Ask Mochi for a new one.") from None
         if approval["workspace"] != ws or not secrets.compare_digest(approval["session"], csrf):
             raise ValueError("This recommendation belongs to a different project or session.")
-        store.apply_setup(ws, approval["revision"], approval["setup"])
+        store.apply_setup(ws, approval["revision"], approval["setup"], name=approval.get("preset_name"))
 
     async def action(request):
         form = await request.form()
