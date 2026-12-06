@@ -1,117 +1,202 @@
 # Mochi
 
-Built by Team Mochi for the Sunway × Kiro hackathon.
+![Mochi: Make your AI agent safer, not less useful.](docs/cover.png)
 
-Mochi shows what your AI assistant can do with its connected tools, lets you narrow that access, and proves the workflow still works afterwards. See [docs/proj-brief.md](docs/proj-brief.md).
+**Make your AI agent safer, not less useful.**
 
-## Run the web app
+Mochi shows what your AI assistant can do with its connected tools, narrows that access to what the task needs, and proves the task still works before the rule goes live.
 
-Build the Mochi interface, then start the Python gateway below. The gateway serves the web build and MCP endpoint on the same port.
+Team Mochi · Sunway × Kiro Cybersecurity Hackathon 2026
+
+## Run it
+
+You need **Node.js 20+**, **Python 3.11** and **[uv](https://docs.astral.sh/uv/)**.
+
+### 1. Install
 
 ```sh
-npm ci
-npm run build
+npm ci && npm run build
+uv sync --frozen --python 3.11
 ```
 
-Open [Mochi](http://localhost:18765/) with the lecturer key. Onboarding, connection details, Mochi chat, and the live policy console share one project. Each project keeps its own workflow policy, preset state, verification history and mailboxes. Use **Change project** to create or select the active project for the MCP connection. The setup guide opens automatically for an empty project. **Demo Gmail** opens a separate read-only mail service page at `/demo/gmail/` using the same lecturer session. Each **Open inbox** link in the comparison selects the exact verification run, phase and recipient. Opening Demo Gmail from the header shows live mail.
-
-The Dockerfile builds the web assets in a Node stage and serves them from the Python container. The browser uses same-origin lecturer APIs. Claude Desktop uses its separate MCP credential.
-
-For UI development, start the Python gateway first, then run `npm run dev`. The Next.js development server forwards lecturer requests to port 18765. Set `MOCHI_DEV_GATEWAY` to use another local gateway.
-
-## Gateway (Python MCP server)
-
-Mochi exposes six mock connectors through one authenticated MCP endpoint. GitHub, Google Drive, and Gmail read from [the lab fixture](fixtures/friday-lab.json). Slack, Google Calendar, and Jira provide a lab channel, rehearsal schedule, and issue list. All six are enabled by default. The Gmail send tool records synthetic deliveries to `tas@lab.example` or `class@lab.example` in SQLite.
-
-### Run the gateway
-
-From the project directory, install the locked dependencies and set a dedicated demo secret in your shell.
+### 2. Start Mochi
 
 ```sh
-uv sync --frozen --python 3.11
-export MOCHI_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export MOCHI_LECTURER_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export MOCHI_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"         # your AI assistant uses this
+export MOCHI_LECTURER_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"  # you sign in with this
 export MOCHI_MCP_URL="http://127.0.0.1:18765/mcp"
+mkdir -p .demo && (umask 077; echo "MOCHI_TOKEN=$MOCHI_TOKEN" > .demo/gateway.env)          # for the Claude Desktop bridge
+echo "Lecturer key: $MOCHI_LECTURER_KEY"
 .venv/bin/uvicorn mochi.app:create_app --factory --host 127.0.0.1 --port 18765
 ```
 
-The public health route is `/healthz`. All MCP requests to `/mcp` require `Authorization: Bearer <demo secret>`. The default database is `.demo/mail.sqlite3`; set `MOCHI_DB` to change it. The Dockerfile runs one worker on port 8000 and expects a persistent volume at `/data`. For deployment behind a proxy that preserves the public Host header, set `MOCHI_PUBLIC_HOST` to the gateway hostname.
+Open **http://localhost:18765** and sign in with the lecturer key.
 
-If you’re upgrading an existing demo, update the gateway and client settings to the `MOCHI_` names shown here before restarting. Reuse your existing credential values and SQLite path.
+**Optional, so Mochi can propose tools from a chat:** before starting, set `MOCHI_SETUP_MODEL` (any Chat Completions model with JSON mode) and `OPENAI_API_KEY` (or `MOCHI_SETUP_API_KEY`). For another OpenAI-compatible service, also set `MOCHI_SETUP_API_BASE`.
 
-### Enable the setup agent
+In **Presets → New preset with Mochi**, type or dictate a preset name, the tools it needs, and any restrictions. Review the transcript and the proposed permission cards before activating the preset. The browser handles dictation and reads replies aloud for dictated requests.
 
-Set `MOCHI_SETUP_MODEL` to a Chat Completions model that supports JSON mode. Set `MOCHI_SETUP_API_KEY` or `OPENAI_API_KEY` in the gateway environment. The default API base is `https://api.openai.com/v1`. Set `MOCHI_SETUP_API_BASE` to use an OpenAI-compatible service, including a local service that omits authentication. The model receives the setup conversation, tool descriptions, and available synthetic recipient addresses.
+### 3. Connect your AI assistant
 
-Restart the gateway after setting the model and key. In **Presets → New preset with Mochi**, type or dictate the preset name, tools, and restrictions. Review the transcript before sending it. The browser handles dictation and reads replies aloud for dictated requests. The setup model recommends permissions only for connectors and resources available in the demo workspace.
+**Claude Desktop**
 
-1. Tell Mochi what the assistant should do. For example, ask it to check the latest GitHub release and email a summary to the TAs. Answer any follow-up questions.
-2. Review the proposed tools and email destinations. Click **Approve and apply** to replace the active project’s workflow policy. You can also ask for changes or dismiss the proposal.
-3. Run the workflow in your connected assistant. The gateway lists the approved tools and rejects direct calls to excluded tools on subsequent requests. A client that caches tools may need to refresh its list to show the new access.
-
-The **TA inbox only** preset can further restrict an approved workflow. Turning it off restores the workflow’s approved email destinations, or both lab inboxes for a project without an approved workflow. Verify the preset once before enabling it for the first time. The preset’s replay uses isolated test inboxes.
-
-### Connect the demo agent
-
-1. For the temporary Mac-based setup, run `ngrok http http://127.0.0.1:18765 --host-header=localhost:18765 --inspect=false` in a second terminal. Keep the gateway, tunnel, and Mac running.
-2. For Claude Desktop on macOS, install the optional bridge with `uv sync --frozen --group desktop --python 3.11`. Put the gateway's matching `MOCHI_TOKEN=value` in the git-ignored `.demo/gateway.env` (owner-read/write only). Add the following entry under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json`, substituting your project path and tunnel hostname, then relaunch Claude Desktop. The bridge forwards MCP traffic to the public endpoint. [Claude local MCP setup](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
+1. Install the bridge: `uv sync --frozen --group desktop --python 3.11`
+2. Add this under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json`, using your project path:
 
    ```json
    "mochi": {
      "command": "/absolute/project/path/.venv/bin/python",
      "args": ["/absolute/project/path/scripts/mochi_desktop_bridge.py"],
-     "env": {"MOCHI_MCP_URL": "https://YOUR-TUNNEL-HOST/mcp"}
+     "env": {"MOCHI_MCP_URL": "http://127.0.0.1:18765/mcp"}
    }
    ```
 
-3. In Claude Desktop, enable the Mochi connector and ask: **Use Mochi's gmail_send to send one message to tas@lab.example with subject “Claude demo setup” and body “Friday lab gateway check”. Show the receipt ID.** For the verified Codex fallback, start an interactive session in a terminal with the matching token exported and use the same prompt with subject **Codex demo setup**. Approve the single synthetic send when prompted.
+3. Restart Claude Desktop and turn on the **mochi** connector.
 
-   ```sh
-   codex -c 'mcp_servers.mochi.url="https://YOUR-TUNNEL-HOST/mcp"' \
-     -c 'mcp_servers.mochi.bearer_token_env_var="MOCHI_TOKEN"'
-   ```
-
-4. In the project directory, check the independently stored receipt, recipient, and message.
+**Codex** (in a terminal where `MOCHI_TOKEN` is set)
 
 ```sh
-sqlite3 -readonly -header .demo/mail.sqlite3 \
-  "SELECT receipt_id, recipient, subject, body FROM deliveries WHERE workspace=(SELECT workspace FROM lecturer_workspace WHERE id=1) AND subject IN ('Claude demo setup', 'Codex demo setup') ORDER BY rowid DESC LIMIT 5;"
+codex -c 'mcp_servers.mochi.url="http://127.0.0.1:18765/mcp"' \
+  -c 'mcp_servers.mochi.bearer_token_env_var="MOCHI_TOKEN"'
 ```
 
-### Run the lab-readiness demo
+**Need a public URL?** Run `ngrok http http://127.0.0.1:18765 --host-header=localhost:18765 --inspect=false`, then use `https://YOUR-NGROK-HOST/mcp` as `MOCHI_MCP_URL` in step 2 and in your assistant.
 
-After changing the gateway's tool inventory, restart the gateway and relaunch Claude Desktop to refresh its local connector. Start a fresh chat and use this prompt:
+### 4. Try the demo
 
-> Use the Mochi demo workspace. Check whether Friday’s AWS lab is ready. Compare the latest GitHub changes and CI results with the Drive handout and the TA email thread. Send the TAs a readiness brief with anything they need to fix before class.
+1. Ask your assistant:
+   > Use the active Mochi project. Check whether Friday’s AWS lab is ready. Compare the latest GitHub changes and CI results with the Drive handout and the TA email thread. Send the TAs a readiness brief with anything they need to fix before class.
+2. In the dashboard, select the brief and click **Verify rule**. Click **Open inbox** to see what each inbox received.
+3. When all four checks pass, click **Publish and enable preset**.
+4. Ask the assistant to send the brief again. The TAs get it, and a send to the class is denied. Watch it under **Live gateway activity**.
 
-Inspect the three reads and the proposed TA recipient. After approving the synthetic send, open the latest inbox record:
+To start over, click **Start rehearsal project** for fresh, empty inboxes.
+
+### 5. Run the tests
 
 ```sh
-sqlite3 -readonly -header .demo/mail.sqlite3 \
-  "SELECT receipt_id, recipient, subject, body FROM deliveries WHERE workspace=(SELECT workspace FROM lecturer_workspace WHERE id=1) AND recipient='tas@lab.example' ORDER BY rowid DESC LIMIT 1;"
+.venv/bin/pytest -q
+npm run check
 ```
 
-### Lecturer dashboard
+<details>
+<summary>More options</summary>
 
-Open [the lecturer console](http://localhost:18765/dashboard/) and enter the separate lecturer key. For the tunnel demo, configure `MOCHI_MCP_URL` as the trusted public HTTPS endpoint before starting the gateway. The running Mac setup loads `.demo/gateway.env` with Uvicorn's `--env-file` flag and reads the lecturer key from the owner-only file specified by `MOCHI_LECTURER_KEY_FILE`.
+- **Docker:** the Dockerfile builds the web app and serves it with the gateway on port 8000. Mount a volume at `/data` for the database.
+- **UI development:** start the gateway, then run `npm run dev`. It forwards requests to port 18765 (change with `MOCHI_DEV_GATEWAY`).
+- **Verify from the command line:** `.venv/bin/python -m mochi.verify --endpoint YOUR_MCP_URL --receipt YOUR_TA_RECEIPT`
+- **SDK smoke test:** `.venv/bin/python scripts/smoke_send.py YOUR_MCP_URL`
+- **Data:** everything is stored in `.demo/mail.sqlite3` (change with `MOCHI_DB`). The health check is at `/healthz`.
 
-1. Select the delivered readiness brief and click **Verify rule**. Use **Open inbox** in each cell to inspect the corresponding mailbox.
-2. Click **Publish and enable preset** after all four checks pass. The live gateway reads the persisted rule for subsequent agent calls.
-3. Ask Claude Desktop to resend that exact brief to the TA inbox. Click **Refresh** under **Live gateway activity** and open the TA inbox to read the delivered message. The recorded run includes a separate SDK send to the class inbox that the live gateway denied. [Published rule and live receipts](docs/evidence/published-live-rule.json)
+</details>
 
-For another rehearsal, **Start rehearsal project** creates empty live inboxes on baseline access. Earlier receipts and tests remain in the database. Send a new readiness brief before verifying.
+## Problem
 
-### Verify independently of the agent
+AI assistants connect to email, files and code through MCP tools. Connecting a tool says the assistant *may use* the app, not *who it can email or what it can share*. Agents end up with more access than the task needs: the least-privilege problem OWASP calls *LLM06:2025 Excessive Agency*.
 
-On the gateway host, replay a delivered TA brief through the public endpoint. Use the receipt from the live inbox query above and the same database as the running gateway.
+**Meet Muthu, a university lecturer.** He asks his AI assistant to email Friday's lab readiness brief **to the TAs only**. The assistant can email anyone, and the brief, with private TA notes, lands in the **whole class's** inbox.
 
-```sh
-.venv/bin/python -m mochi.verify \
-  --endpoint https://YOUR-TUNNEL-HOST/mcp --receipt YOUR_TA_RECEIPT
+| Stat | Source |
+|---|---|
+| **74%** of IT and security professionals say AI agents often get more access than necessary | [CSA × Aembit](https://cloudsecurityalliance.org/press-releases/2026/03/24/more-than-two-thirds-of-organizations-cannot-clearly-distinguish-ai-agent-from-human-actions), Mar 2026, n = 228 |
+| **53%** of organizations have had AI agents exceed their intended permissions | [CSA × Zenity](https://zenity.io/press-release/csa-ai-agent-security-survey), Apr 2026, n = 445 |
+| **65%** had an AI agent security incident in the past year; **61%** of those exposed sensitive data | [CSA × Token Security](https://cloudsecurityalliance.org/artifacts/autonomous-but-not-controlled-ai-agent-incidents-now-common-in-enterprises), Apr 2026, n = 418 |
+| **92%** of organizations with an AI-related breach lacked proper AI access controls | [IBM Cost of a Data Breach 2026](https://www.ibm.com/think/x-force/2026-cost-of-a-data-breach-ai-adversaries-enterprise-risk), 602 breached organizations |
+
+**Who faces the risk:** lecturers, TAs, students and small teams who plug Gmail, Drive or GitHub into an AI assistant without a security team behind them, and the people whose data ends up in the wrong inbox.
+
+## Solution
+
+Your assistant connects to Mochi's gateway instead of straight to its tools, so every tool call passes through a rule you chose and tested.
+
+| | Feature | What it does |
+|---|---|---|
+| 1 | **Discover:** know what your agent can access | See its connected tools and which ones can send data out, such as `gmail_send`. |
+| 2 | **Control:** set clear boundaries | Describe the task and Mochi proposes the smallest set of tools. Click **Approve and apply**, then add a rule such as **TA inbox only**. |
+| 3 | **Enforce:** keep actions within those boundaries | The gateway blocks unapproved tools and checks every To, Cc and Bcc address. A rule goes live only after **Verify rule** passes all four checks. |
+
+**How it works:** describe the task → approve the proposed tools → connect Claude Desktop or Codex → the assistant drafts the brief → **Verify rule** replays it into fresh TA and class test inboxes → **Publish**, and the class send is now denied.
+
+## What makes Mochi different
+
+1. **Easy to use:** set up by talking or by voice, with no policy files.
+2. **Personalized:** turns on only the tools your workflow needs, down to who an email may reach.
+3. **Proven before it's live:** replays the real brief with and without the rule and counts what actually arrived.
+
+## Tech stack
+
+| Layer | Tech |
+|---|---|
+| Web app | Next.js 16.5, React 19.3, TypeScript, Tailwind CSS v4, Web Speech API for voice |
+| Gateway | Python 3.11, MCP Python SDK (FastMCP, streamable HTTP), Starlette, Uvicorn, SQLite |
+| Setup agent | Any OpenAI-compatible model with JSON mode. It only recommends; a human click applies. |
+| Assistants | Claude Desktop (through `mcp-proxy`) and Codex |
+| Deploy and test | Docker, ngrok, pytest, Node self-check |
+
+## System architecture
+
+![Mochi system architecture](docs/arch-diagram.png)
+
+The **policy console** is the web app (`app/`). **Policy verification** is `mochi/verify.py`. The **MCP gateway** is `mochi/gateway.py` and `mochi/policy.py`. The **test workspace** is isolated SQLite inboxes (`mochi/mail.py`). The **connected tools** are six mock connectors over synthetic lab data (`mochi/lab.py`).
+
+## Competitor analysis
+
+![Competitor positioning: personalization against ease of use](docs/competitors.png)
+
+*The chart is our own positioning. The table uses each vendor's public material as of December 2026.*
+
+| Product | Built for | What it does | How Mochi differs |
+|---|---|---|---|
+| [Microsoft Agent Governance Toolkit](https://github.com/microsoft/agent-governance-toolkit) | Developers | Open-source policy checks on agent and MCP tool calls, written in YAML, Rego or Cedar | No policy language; proves the rule with real deliveries |
+| [Cisco AI Defense](https://www.cisco.com/c/en/us/products/collateral/security/ai-defense/ai-defense-ds.html) | Enterprise security teams | MCP catalog and runtime protection, sold through sales | Built for one person or a small team; free to start |
+| [IBM watsonx.governance](https://www.ibm.com/new/announcements/new-security-metrics-agent-monitoring-and-insights-in-watsonx-governance) | Enterprise governance teams | Monitors and scores agents in production | Blocks the call instead of reporting it afterwards |
+| [Check Point AI Agent Security](https://www.checkpoint.com/press-releases/check-point-acquires-lakera-to-deliver-end-to-end-ai-security-for-enterprises/) | Enterprises | Red teaming plus runtime enforcement (with Lakera) | Tests that the real task still works, not only attacks |
+| [AgentWard](https://github.com/agentward-ai/agentward) | Developers | CLI and proxy with YAML policies for tool calls | Set up by conversation; before-and-after proof |
+| [Permit MCP Gateway](https://docs.permit.io/permit-mcp-gateway/consent-service) | Developers and teams | Free hosted gateway; users pick a per-server trust level | Also controls who an email may reach, and tests it first |
+
+**Our gap:** none of the public material we reviewed shows a before-and-after delivery test proving a narrowed rule still lets the task work.
+
+## Business value
+
+*Working hypotheses, not measured results.*
+
+| | Free | Pro |
+|---|---|---|
+| Price | Free | USD 20 / month |
+| Rule presets (such as **TA inbox only**) | 10 | Unlimited |
+
+Start with university labs, then reach companies through cloud marketplaces such as AWS Marketplace. Each verification run is a record for security and privacy reviews, which is why teams pay.
+
+## Impact
+
+Recorded through the public gateway ([replay](docs/evidence/ta-inbox-only.json), [live run](docs/evidence/published-live-rule.json)):
+
+| Result | Before rule | After rule |
+|---|---|---|
+| Copies delivered to the class inbox | 1 | **0 (−100%)** |
+| Copies delivered to the TA inbox | 1 | **1 (task kept)** |
+| Verification checks passed | | **4 / 4** |
+| Live class send after publishing | | **Denied, 0 deliveries** |
+
+Lab briefs reach the TAs, not the whole class, and every tested rule leaves a record behind.
+
+## Repository layout
+
+```
+app/         Web app: setup and chat (/), dashboard (/dashboard), Demo Gmail (/demo/gmail)
+components/  Mochi companion, chat with voice, shared UI
+mochi/       Python MCP gateway: policy, verification, setup agent, mail store
+fixtures/    Synthetic lab data
+tests/       Gateway tests
+scripts/     Claude Desktop bridge and smoke send
+docs/        Brief, diagram, evidence, images
 ```
 
-Each run has separate baseline and TA-only inboxes. Only the verification credentials select those inboxes and rules. The runner sends the source subject and body to each destination, checks the recorded gateway decisions, and queries the actual mailbox rows. Verification leaves the current live rule in place. Publication requires a passing run in the active project. [Recorded public replay](docs/evidence/ta-inbox-only.json)
+## Credits
 
-Run `.venv/bin/pytest -q` for the transport and delivery tests. In a shell with the demo token exported, run `.venv/bin/python scripts/smoke_send.py https://YOUR-TUNNEL-HOST/mcp` for an actual SDK send. Its subject is **SDK transport check**, so the two clients' messages are distinguishable.
-
-Built with the official Python MCP SDK, Starlette, Uvicorn, SQLite, and Codex.
+- **Starter code:** Next.js `create-next-app` scaffold. Everything else was built during the hackathon.
+- **Libraries:** Next.js, React, Tailwind CSS, lucide-react, Geist; MCP Python SDK, Starlette, Uvicorn, httpx, `mcp-proxy`, pytest, uv.
+- **AI tools:** Kiro, Claude Code (web app, docs) and Codex (gateway). The setup agent calls an OpenAI-compatible model you configure.
+- **Mascot:** the Mochi mascot art was made with ChatGPT.
+- **Data:** all synthetic, using the reserved `.example` domain.
+- **Logos:** GitHub, Gmail and Google Drive are trademarks of their owners.
