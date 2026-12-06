@@ -31,11 +31,13 @@ btn.addEventListener("pointermove", (e) => {
   if (start && Math.hypot(e.screenX - start.x, e.screenY - start.y) > 3) moved = true;
 });
 
-btn.addEventListener("pointerup", () => {
+function endDrag() {
   if (!start) return;
   start = null;
   window.pip.dragEnd();
-});
+}
+btn.addEventListener("pointerup", endDrag);
+btn.addEventListener("lostpointercapture", endDrag); // e.g. the OS interrupts the drag: stop following the cursor
 
 btn.addEventListener("click", () => {
   if (moved) {
