@@ -1,5 +1,9 @@
 # Mochi
 
+[![Live demo](https://img.shields.io/badge/Live_demo-Open_Mochi-7C3AED?style=for-the-badge)](https://unconsumable-collotypic-qiana.ngrok-free.dev/dashboard/)
+[![Pitch deck](https://img.shields.io/badge/Pitch_deck-Canva-00C4CC?style=for-the-badge&logo=canva&logoColor=white)](https://www.canva.com/design/DAHcxZwIRY8/vSCx9ja6Zlkcp0mWoTt2Hg/edit)
+[![Sunway × Kiro](https://img.shields.io/badge/Sunway_×_Kiro-Cybersecurity_Hackathon_2026-111827?style=for-the-badge)](#mochi)
+
 ![Mochi: Make your AI agent safer, not less useful.](docs/cover.png)
 
 **Make your AI agent safer, not less useful.**
