@@ -32,6 +32,8 @@ echo "Lecturer key: $MOCHI_LECTURER_KEY"
 
 Open **http://localhost:18765** and sign in with the lecturer key.
 
+Local lecturer key: mochi-rhkksu0h7glg2hy9r5i8
+
 **Optional, so Mochi can propose tools from a chat:** before starting, set `MOCHI_SETUP_MODEL` (any Chat Completions model with JSON mode) and `OPENAI_API_KEY` (or `MOCHI_SETUP_API_KEY`). For another OpenAI-compatible service, also set `MOCHI_SETUP_API_BASE`.
 
 In **Presets → New preset with Mochi**, type or dictate a preset name, the tools it needs, and any restrictions. Review the transcript and the proposed permission cards before activating the preset. The browser handles dictation and reads replies aloud for dictated requests.
