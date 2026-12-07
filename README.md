@@ -5,7 +5,7 @@
 
 **Mochi lets you limit what an AI assistant can do with its connected tools and test that the task still works before you publish the rule.**
 
-Team Mochi · Sunway × Kiro Cybersecurity Hackathon 2026
+Team LMAO Anything · Sunway × Kiro Cybersecurity Hackathon 2026
 
 ![Mochi hackathon project cover](docs/cover.png)
 
@@ -153,7 +153,7 @@ npm run check
 
 ## Credits
 
-Team Mochi built the prototype during the hackathon using Kiro, Claude Code and Codex. It started from the Next.js `create-next-app` scaffold. The implementation uses React, TypeScript, Tailwind CSS, the Python MCP SDK and SQLite. The Claude Desktop bridge uses `mcp-proxy`. The mascot was made with ChatGPT. GitHub, Gmail and Google Drive logos belong to their respective owners.
+Team LMAO Anything built the prototype during the hackathon using Kiro, Claude Code and Codex. It started from the Next.js `create-next-app` scaffold. The implementation uses React, TypeScript, Tailwind CSS, the Python MCP SDK and SQLite. The Claude Desktop bridge uses `mcp-proxy`. The mascot was made with ChatGPT. GitHub, Gmail and Google Drive logos belong to their respective owners.
 
 [demo]: https://unconsumable-collotypic-qiana.ngrok-free.dev/dashboard/
 [deck]: https://canva.link/qupu10jgirfb7n4
